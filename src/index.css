@@ -1,0 +1,271 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-sans: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-brand-primary: #173F35;
+  --color-brand-secondary: #315B4C;
+  --color-brand-tint: #DCE5E0;
+  --color-surface-ivory: #F8F7F2;
+  --color-surface-white: #FFFFFF;
+  --color-ink-primary: #202522;
+  --color-ink-secondary: #66706A;
+  --color-border-hairline: #E2E6E1;
+  --color-accent-ochre: #B67D42;
+
+  /* Harmonized macOS / Google NotebookLM soft radii */
+  --radius-sm: 0.625rem;   /* 10px — replaces rigid 2px corners across inputs, cards, panels */
+  --radius-md: 0.75rem;    /* 12px */
+  --radius-lg: 0.875rem;   /* 14px */
+  --radius-xl: 1rem;       /* 16px */
+  --radius-2xl: 1.25rem;   /* 20px */
+
+  /* Apple / Material Expressive deceleration curves */
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:root {
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --shadow-soft-xs: 0 1px 2px rgba(23, 63, 53, 0.04), 0 1px 1px rgba(32, 37, 34, 0.02);
+  --shadow-soft-sm: 0 2px 8px rgba(23, 63, 53, 0.05), 0 1px 2px rgba(32, 37, 34, 0.03);
+  --shadow-soft-md: 0 8px 24px rgba(23, 63, 53, 0.08), 0 2px 6px rgba(32, 37, 34, 0.04);
+  --shadow-soft-lg: 0 18px 44px rgba(23, 63, 53, 0.14), 0 4px 12px rgba(32, 37, 34, 0.06);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-ink-primary);
+    background-color: var(--color-surface-white);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, .font-legal-serif {
+    font-family: var(--font-serif);
+  }
+
+  /* Universal iOS / macOS / Google soft transitions on all interactive controls */
+  a,
+  button,
+  [role="tab"],
+  summary,
+  input,
+  select,
+  textarea {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, text-decoration-color;
+    transition-duration: 220ms;
+    transition-timing-function: var(--ease-soft);
+  }
+
+  /* Soft underline reveal instead of jarring hard underline */
+  a {
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.25px;
+    text-decoration-color: rgba(23, 63, 53, 0.35);
+  }
+
+  a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* Tactile Apple / macOS click press feedback */
+  button:not(:disabled):active,
+  [role="tab"]:active {
+    transform: scale(0.975);
+  }
+
+  /* Soft input & select hover + focus halo (macOS / NotebookLM style) */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    border-color: #DFE4DF;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):hover,
+  select:hover,
+  textarea:hover {
+    border-color: #C3CEC7;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: rgba(23, 63, 53, 0.45);
+    box-shadow: 0 0 0 3.5px rgba(23, 63, 53, 0.11);
+  }
+
+  /* Accessible soft keyboard focus halo */
+  *:focus-visible {
+    outline: 2px solid rgba(23, 63, 53, 0.65);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(23, 63, 53, 0.12);
+  }
+
+  /* Soften cards, panels, and bordered surfaces subtly across the whole app */
+  article.border,
+  section.border,
+  aside > div.border,
+  form.border {
+    border-color: #E3E7E2;
+    box-shadow: var(--shadow-soft-xs);
+    transition: border-color 240ms var(--ease-soft), box-shadow 260ms var(--ease-soft), background-color 240ms var(--ease-soft), transform 240ms var(--ease-soft);
+  }
+
+  article.border:hover {
+    border-color: #CCD6D0;
+    box-shadow: var(--shadow-soft-sm);
+  }
+}
+
+/* Silky macOS / iOS / Google NotebookLM motion choreography */
+@keyframes softPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.997);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes softPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes softBackdropEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes softModalSheetEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes softDrawerEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-transition-enter {
+  animation: softPageEnter 340ms var(--ease-soft) backwards;
+}
+
+.panel-fade-enter {
+  animation: softPanelEnter 260ms var(--ease-soft) backwards;
+}
+
+.modal-backdrop-enter {
+  animation: softBackdropEnter 220ms var(--ease-soft) backwards;
+}
+
+.modal-sheet-enter {
+  animation: softModalSheetEnter 300ms var(--ease-spring) backwards;
+}
+
+.drawer-slide-enter {
+  animation: softDrawerEnter 240ms var(--ease-soft) backwards;
+}
+
+.soft-surface {
+  border-color: #E3E7E2;
+  box-shadow: var(--shadow-soft-sm);
+  transition: border-color 240ms var(--ease-soft), box-shadow 260ms var(--ease-soft), transform 240ms var(--ease-soft), background-color 220ms var(--ease-soft);
+}
+
+.soft-surface:hover {
+  border-color: #C9D4CE;
+  box-shadow: var(--shadow-soft-md);
+}
+
+.soft-link-press:active {
+  transform: scale(0.988);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.legal-prose {
+  font-family: var(--font-serif);
+  line-height: 1.75;
+  color: #202522;
+}
+
+.legal-prose p + p {
+  margin-top: 0.875rem;
+}
+
+/* Respect user reduced-motion accessibility preference */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .page-transition-enter,
+  .panel-fade-enter,
+  .modal-backdrop-enter,
+  .modal-sheet-enter,
+  .drawer-slide-enter {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  header,
+  footer,
+  nav,
+  aside,
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 11pt !important;
+  }
+}

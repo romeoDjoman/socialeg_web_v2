@@ -1,0 +1,6 @@
+{
+  "name": "Socialeg — Droit social de Côte d'Ivoire",
+  "description": "Plateforme numérique indépendante de référence pour consulter, rechercher, comparer et suivre l'évolution du droit du travail et de la prévoyance sociale en République de Côte d'Ivoire.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

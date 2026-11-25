@@ -1,0 +1,1347 @@
+Pour **Socialeg**, je recommande de s'inspirer de Légifrance pour son architecture documentaire, la structuration des textes juridiques, la recherche et la fiabilité de l'information, sans reproduire son interface vieillissante.
+
+Socialeg doit avoir sa propre identité : celle d'une **plateforme juridique ivoirienne moderne, institutionnelle, éditoriale et documentaire**, exclusivement consacrée au droit du travail et au droit de la prévoyance sociale en Côte d'Ivoire.
+
+Cette plateforme constituera également le socle documentaire sur lequel pourront s'appuyer tes futurs services juridiques, outils SaaS et parcours d'accompagnement destinés aux employeurs, RH, salariés et assurés sociaux.
+
+## **Prompt complet à transmettre à l'agent de développement**
+
+# SOCIALeg — Plateforme numérique de référence du droit social ivoirien
+
+## 1. Mission et contexte du projet
+
+Agis comme une équipe pluridisciplinaire composée de :
+
+- Un directeur produit spécialisé en LegalTech.
+- Un expert UX/UI en plateformes documentaires et institutionnelles.
+- Un architecte logiciel senior.
+- Un développeur full-stack Next.js.
+- Un spécialiste des systèmes de recherche documentaire.
+- Un expert en gestion des données juridiques.
+- Un spécialiste de l'accessibilité numérique et du référencement naturel.
+
+Conçois et développe une plateforme web professionnelle appelée **Socialeg**, inspirée des fonctionnalités documentaires de Légifrance, mais exclusivement consacrée au droit social de la République de Côte d'Ivoire.
+
+Socialeg doit permettre de consulter, rechercher, comprendre, comparer, citer et suivre l'évolution des textes juridiques relatifs au droit social ivoirien.
+
+Il ne s'agit ni d'un simple blog juridique, ni d'un chatbot juridique, ni d'une landing page commerciale, ni d'une reproduction graphique de Légifrance.
+
+Il s'agit d'une véritable infrastructure numérique d'information juridique, évolutive, fiable, structurée et accessible.
+
+## 2. Vision produit
+
+Faire de Socialeg une plateforme de référence pour l'accès au droit social en Côte d'Ivoire.
+
+La plateforme doit centraliser :
+
+- La législation sociale.
+- La réglementation sociale.
+- La jurisprudence sociale.
+- Les conventions collectives.
+- Les accords collectifs accessibles.
+- Les textes internationaux applicables en Côte d'Ivoire.
+- La doctrine et les commentaires juridiques.
+- Les ressources administratives.
+- Les actualités et évolutions législatives.
+- Les guides pratiques.
+- Les documents et formulaires utiles.
+
+Socialeg est une plateforme indépendante d'information juridique. Elle ne doit pas se présenter comme un service officiel de l'État ivoirien ni laisser supposer une affiliation institutionnelle non établie.
+
+**Signature éditoriale proposée :** Le droit social ivoirien, accessible à tous.
+
+## 3. Périmètre juridique strict
+
+La juridiction couverte est exclusivement la République de Côte d'Ivoire.
+
+### 3.1. Droit du travail
+
+Organiser les ressources autour des domaines suivants :
+
+- Relations individuelles de travail.
+- Contrats de travail.
+- Recrutement et période d'essai.
+- Contrats à durée déterminée et indéterminée.
+- Rémunération et salaire minimum.
+- Durée du travail.
+- Heures supplémentaires.
+- Congés et absences.
+- Repos et jours fériés.
+- Suspension du contrat de travail.
+- Rupture du contrat de travail.
+- Licenciement.
+- Démission.
+- Indemnités.
+- Discipline professionnelle.
+- Santé et sécurité au travail.
+- Harcèlement et discrimination.
+- Protection de la maternité.
+- Travail des mineurs.
+- Formation professionnelle.
+- Relations collectives de travail.
+- Syndicats.
+- Représentation du personnel.
+- Négociation collective.
+- Conventions collectives.
+- Grèves et conflits collectifs.
+- Inspection du travail.
+- Contentieux du travail.
+
+### 3.2. Droit de la prévoyance sociale
+
+Couvrir notamment :
+
+- Code de prévoyance sociale.
+- Affiliation des employeurs.
+- Immatriculation des travailleurs.
+- Cotisations sociales.
+- Obligations déclaratives.
+- Prestations familiales.
+- Assurance maternité.
+- Accidents du travail.
+- Maladies professionnelles.
+- Assurance vieillesse.
+- Retraite.
+- Invalidité.
+- Prestations aux survivants.
+- Protection sociale des travailleurs indépendants.
+- Couverture maladie universelle, dans son périmètre pertinent.
+- Recouvrement des cotisations.
+- Contrôle et contentieux de la sécurité sociale.
+
+### 3.3. Sources internationales
+
+Intégrer les conventions de l'Organisation internationale du travail ratifiées par la Côte d'Ivoire ainsi que les instruments régionaux et internationaux pertinents.
+
+Distinguer systématiquement :
+
+- Signature.
+- Ratification.
+- Entrée en vigueur.
+- Applicabilité en droit interne.
+- Portée juridique.
+
+Ne pas intégrer automatiquement des textes français, européens ou étrangers comme s'ils étaient applicables en Côte d'Ivoire.
+
+## 4. Direction artistique — interdiction des interfaces génériques générées par IA
+
+Créer une identité visuelle originale, sobre, reconnaissable et crédible.
+
+L'interface doit ressembler à un véritable produit conçu par une équipe professionnelle de designers, et non à un template généré automatiquement.
+
+### Éléments formellement interdits
+
+- Dégradés violets, bleus ou multicolores typiques des interfaces IA.
+- Effets de glow.
+- Glassmorphism décoratif.
+- Accumulation de cartes flottantes.
+- Bento grids utilisés sans justification fonctionnelle.
+- Hero section démesurée occupant tout l'écran.
+- Titres marketing excessivement grands.
+- Boutons systématiquement en forme de pilule.
+- Badges décoratifs omniprésents.
+- Arrondis excessifs.
+- Ombres lourdes.
+- Illustrations 3D génériques.
+- Emojis dans la navigation.
+- Icônes d'étincelles associées à l'intelligence artificielle.
+- Tableaux de bord artificiels avec statistiques fictives.
+- Textes marketing creux.
+- Sections de témoignages inventés.
+- Animations inutiles.
+- Interface de chatbot comme expérience principale.
+- Utilisation systématique des composants shadcn/ui avec leur apparence par défaut.
+
+Ne pas reproduire les conventions visuelles habituelles des générateurs de sites IA.
+
+### Direction visuelle recherchée
+
+Adopter une esthétique combinant :
+
+- La rigueur d'une bibliothèque juridique.
+- La lisibilité d'un journal de référence.
+- La précision d'un outil de recherche scientifique.
+- La sobriété d'un portail institutionnel contemporain.
+- L'ergonomie d'un logiciel documentaire professionnel.
+
+Privilégier les compositions éditoriales, les listes structurées, les index, les tableaux, les séparateurs fins, les marges maîtrisées et une hiérarchie typographique forte.
+
+L'identité doit être institutionnelle sans être bureaucratique, moderne sans être futuriste.
+
+## 5. Design system
+
+### Palette chromatique proposée
+
+- Vert institutionnel profond : #173F35
+- Vert secondaire : #315B4C
+- Ivoire : #F8F7F2
+- Blanc : #FFFFFF
+- Noir encre : #202522
+- Gris secondaire : #66706A
+- Bordures : #DDE1DC
+- Ocre discret : #B67D42
+
+Réserver les couleurs sémantiques aux états juridiques, alertes et informations fonctionnelles.
+
+Ne pas utiliser de dégradés.
+
+### Typographie
+
+Utiliser une combinaison typographique éditoriale :
+
+- Source Serif 4 pour les grands titres et la lecture des documents juridiques.
+- Source Sans 3 pour la navigation, les métadonnées, les formulaires et les interfaces fonctionnelles.
+
+Garantir une excellente lisibilité des textes longs.
+
+### Composants
+
+Créer des composants personnalisés :
+
+- En-têtes institutionnels.
+- Menus de navigation.
+- Mégamenus.
+- Fils d'Ariane.
+- Moteurs de recherche.
+- Filtres documentaires.
+- Index alphabétiques.
+- Sommaires hiérarchiques.
+- Listes de résultats.
+- Références juridiques.
+- Notes de bas de page.
+- Tableaux comparatifs.
+- Encadrés d'information juridique.
+- Chronologies législatives.
+- Indicateurs de statut juridique.
+- Panneaux de consultation documentaire.
+- Dialogues et menus contextuels.
+
+Utiliser des bordures fines, des angles légèrement arrondis et des ombres uniquement lorsque nécessaires.
+
+Respecter une grille cohérente et un système d'espacement de 4 et 8 pixels.
+
+## 6. Architecture de navigation
+
+Créer une navigation principale organisée autour des entrées suivantes :
+
+- Accueil
+- Codes
+- Lois et règlements
+- Jurisprudence
+- Conventions collectives
+- Traités et conventions internationales
+- Thématiques
+- Actualités juridiques
+- Ressources pratiques
+
+Ajouter une navigation secondaire :
+
+- À propos de Socialeg.
+- Méthodologie documentaire.
+- Sources juridiques.
+- Glossaire.
+- Aide à la recherche.
+- Contact.
+- Signaler une erreur.
+- Espace personnel.
+
+Prévoir deux parcours complémentaires :
+
+- Employeurs et professionnels RH.
+- Salariés et assurés sociaux.
+
+Ces parcours doivent orienter les utilisateurs vers les ressources adaptées à leur situation, sans dupliquer inutilement les documents juridiques.
+
+## 7. Page d'accueil
+
+La page d'accueil doit être une véritable porte d'entrée documentaire.
+
+### En-tête
+
+Créer un en-tête compact comprenant :
+
+- Logotype Socialeg.
+- Signature institutionnelle.
+- Navigation principale.
+- Accès à l'espace personnel.
+- Accès à l'aide.
+- Recherche accessible.
+
+### Zone de recherche principale
+
+Afficher un titre sobre :
+
+« Accédez au droit social ivoirien »
+
+Ajouter un moteur de recherche central permettant de rechercher :
+
+- Un mot-clé.
+- Un numéro d'article.
+- Une référence de loi.
+- Une convention collective.
+- Une décision de justice.
+- Une notion juridique.
+
+Ajouter un sélecteur de type de document et un lien vers la recherche avancée.
+
+Exemples de recherche :
+
+- Licenciement économique.
+- Congé de maternité.
+- Cotisations sociales.
+- Contrat à durée déterminée.
+
+### Accès directs aux corpus
+
+Présenter les principaux corpus sous forme de répertoire éditorial :
+
+- Code du travail.
+- Code de prévoyance sociale.
+- Lois et ordonnances.
+- Décrets et arrêtés.
+- Jurisprudence sociale.
+- Conventions collectives.
+- Normes internationales.
+
+Éviter les grandes cartes décoratives. Privilégier des blocs compacts, structurés et accompagnés de descriptions utiles.
+
+### Actualité juridique
+
+Afficher les dernières évolutions juridiques vérifiées :
+
+- Nouveaux textes.
+- Modifications législatives.
+- Entrées en vigueur.
+- Décisions de justice.
+- Publications administratives.
+
+Chaque entrée doit présenter sa date, sa nature, son titre et sa source.
+
+### Accès par profil
+
+Créer deux entrées distinctes :
+
+**Employeurs et RH**
+
+- Embaucher un salarié.
+- Gérer un contrat de travail.
+- Déclarer les travailleurs.
+- Calculer les cotisations.
+- Gérer une rupture de contrat.
+- Respecter les obligations sociales.
+
+**Salariés et assurés sociaux**
+
+- Connaître ses droits.
+- Comprendre son contrat.
+- Vérifier ses droits aux congés.
+- Comprendre un licenciement.
+- Accéder aux prestations sociales.
+- Préparer sa retraite.
+
+### Accès thématiques
+
+Proposer un index des principaux sujets du droit social.
+
+### Pied de page
+
+Créer un pied de page institutionnel comprenant les sources, mentions légales, informations éditoriales, accessibilité, politique de confidentialité et modalités de signalement d'erreurs.
+
+## 8. Bibliothèque des codes juridiques
+
+Créer une page dédiée aux codes disponibles.
+
+Chaque code doit disposer d'une structure documentaire hiérarchique adaptée à son organisation réelle :
+
+- Partie.
+- Livre.
+- Titre.
+- Chapitre.
+- Section.
+- Sous-section.
+- Article.
+- Alinéa.
+
+Ne pas imposer artificiellement une hiérarchie identique à tous les textes.
+
+### Interface de consultation
+
+Sur ordinateur, utiliser une disposition en trois zones :
+
+1. Colonne gauche : sommaire juridique hiérarchique.
+2. Zone centrale : contenu du texte.
+3. Colonne droite : métadonnées, références et outils documentaires.
+
+La colonne droite peut être repliée.
+
+Prévoir :
+
+- Navigation entre articles.
+- Défilement vers un article précis.
+- Liens permanents.
+- Recherche dans le code.
+- Sommaire repliable.
+- Consultation à une date donnée.
+- Historique des modifications.
+- Comparaison des versions.
+- Références aux textes modificatifs.
+- Copie de citation juridique.
+- Impression.
+- Export PDF.
+- Ajout aux favoris.
+
+Sur mobile, transformer le sommaire en panneau accessible et conserver le texte juridique comme contenu prioritaire.
+
+## 9. Fiche d'un texte juridique
+
+Chaque texte doit disposer d'une page individuelle contenant :
+
+- Intitulé officiel.
+- Nature juridique.
+- Numéro de référence.
+- Date de signature ou d'adoption.
+- Date de publication.
+- Date d'entrée en vigueur.
+- Autorité émettrice.
+- Source de publication.
+- Statut juridique.
+- Version consultée.
+- Date de dernière vérification.
+- Texte intégral.
+- Sommaire.
+- Documents associés.
+- Liens vers les textes modificatifs.
+- Source originale.
+- Fichier PDF officiel lorsqu'il est disponible.
+
+Distinguer les dates d'adoption, de promulgation, de publication et d'entrée en vigueur.
+
+Les statuts juridiques possibles doivent notamment comprendre :
+
+- En vigueur.
+- Modifié.
+- Abrogé.
+- Partiellement abrogé.
+- Entrée en vigueur différée.
+- Statut à vérifier.
+
+Ne jamais attribuer automatiquement le statut « En vigueur » à un texte dont l'état juridique n'a pas été vérifié.
+
+## 10. Fiche d'un article
+
+Chaque article doit être identifiable par une URL permanente.
+
+Afficher :
+
+- Numéro de l'article.
+- Texte auquel il appartient.
+- Position dans la structure juridique.
+- Contenu exact.
+- Version applicable.
+- Historique.
+- Date d'effet.
+- Textes modificatifs.
+- Articles associés.
+- Jurisprudence liée, si disponible.
+- Références documentaires.
+- Commentaires éditoriaux clairement séparés du texte officiel.
+
+Permettre de copier une citation juridique complète et de partager un lien vers une version précise.
+
+Ne pas mélanger le texte normatif avec des explications éditoriales.
+
+## 11. Gestion des versions et consolidation juridique
+
+Mettre en place un véritable système de versionnement juridique.
+
+Conserver les versions successives des textes et articles.
+
+Chaque version doit comporter :
+
+- Date de début d'application.
+- Date de fin d'application, si applicable.
+- Texte modificatif.
+- Source justificative.
+- Historique de validation.
+- Statut de consolidation.
+
+Créer un outil permettant de consulter un texte tel qu'il était applicable à une date donnée.
+
+Créer une interface de comparaison côte à côte avec identification des passages ajoutés, supprimés et modifiés.
+
+Ne jamais écraser une version historique.
+
+Toute consolidation doit être traçable, vérifiable et validée avant publication.
+
+Distinguer une consolidation réalisée par Socialeg d'une version consolidée publiée officiellement.
+
+## 12. Moteur de recherche juridique
+
+Développer un moteur de recherche documentaire performant.
+
+### Recherche simple
+
+Permettre la recherche par :
+
+- Texte intégral.
+- Titre.
+- Numéro d'article.
+- Référence juridique.
+- Date.
+- Expression exacte.
+- Mot-clé.
+- Synonyme juridique.
+
+### Recherche avancée
+
+Ajouter des filtres par :
+
+- Type de document.
+- Domaine juridique.
+- Thématique.
+- Date de publication.
+- Période.
+- Autorité émettrice.
+- Juridiction.
+- Statut juridique.
+- Version applicable.
+- Source.
+- Convention collective.
+- Secteur professionnel.
+
+### Résultats
+
+Présenter les résultats sous forme de listes documentaires, et non de cartes marketing.
+
+Chaque résultat doit contenir :
+
+- Nature du document.
+- Titre.
+- Référence.
+- Date.
+- Statut juridique.
+- Extrait pertinent.
+- Termes recherchés surlignés.
+- Source.
+
+Proposer un tri par pertinence, date de publication et date d'entrée en vigueur.
+
+Gérer les accents, variantes orthographiques, fautes de frappe et références juridiques.
+
+La recherche exacte par numéro de texte ou d'article doit être prioritaire lorsqu'une référence précise est saisie.
+
+Conserver les paramètres de recherche dans l'URL afin de permettre le partage des résultats.
+
+## 13. Jurisprudence sociale
+
+Créer une bibliothèque de décisions de justice relatives au droit social ivoirien.
+
+Prévoir notamment les champs suivants :
+
+- Juridiction.
+- Formation de jugement.
+- Date de décision.
+- Numéro de décision.
+- Nature du contentieux.
+- Mots-clés.
+- Faits.
+- Procédure.
+- Questions juridiques.
+- Motifs.
+- Dispositif.
+- Textes cités.
+- Décisions associées.
+- Source.
+- Texte intégral, lorsqu'il est légalement accessible.
+- Résumé éditorial distinct.
+
+Prévoir un mécanisme d'anonymisation et de contrôle des données personnelles.
+
+Ne jamais inventer une décision, une référence jurisprudentielle ou une motivation judiciaire.
+
+## 14. Conventions collectives
+
+Créer un espace de consultation des conventions collectives et accords collectifs accessibles.
+
+Permettre la recherche par :
+
+- Secteur d'activité.
+- Branche professionnelle.
+- Intitulé.
+- Date.
+- Champ d'application.
+- Signataires.
+- Statut.
+- Avenants.
+
+Chaque fiche doit permettre de consulter le texte, ses avenants, ses conditions d'application et les informations relatives à son extension lorsqu'elles sont disponibles.
+
+Prévoir des liens entre conventions collectives, articles du Code du travail et ressources pratiques.
+
+## 15. Thématiques et encyclopédie juridique
+
+Créer une encyclopédie structurée du droit social ivoirien.
+
+Chaque dossier thématique doit comprendre :
+
+- Définition.
+- Cadre juridique.
+- Conditions d'application.
+- Droits et obligations.
+- Procédures.
+- Délais.
+- Exceptions.
+- Exemples pratiques clairement identifiés.
+- Textes de référence.
+- Jurisprudence pertinente.
+- Questions fréquentes.
+- Date de mise à jour.
+- Auteur et validation éditoriale.
+
+Les explications doivent être accessibles aux non-juristes sans sacrifier la précision juridique.
+
+## 16. Actualités et veille juridique
+
+Créer un espace éditorial consacré aux évolutions du droit social.
+
+Catégories :
+
+- Réformes législatives.
+- Nouveaux décrets et arrêtés.
+- Jurisprudence.
+- Protection sociale.
+- Relations professionnelles.
+- Publications administratives.
+- Normes internationales.
+
+Chaque publication doit inclure des sources vérifiables et des liens vers les documents juridiques concernés.
+
+Distinguer clairement une annonce de réforme, un projet de texte, un texte adopté et un texte effectivement applicable.
+
+Prévoir des alertes personnalisables par thématique.
+
+## 17. Ressources pratiques
+
+Créer une bibliothèque de ressources comprenant :
+
+- Guides pratiques.
+- Fiches juridiques.
+- Formulaires administratifs.
+- Modèles de documents.
+- Glossaire juridique.
+- Procédures sociales.
+- Calendriers d'obligations.
+- Répertoires institutionnels.
+
+Prévoir une architecture permettant d'intégrer ultérieurement :
+
+- Simulateur d'indemnités.
+- Simulateur de cotisations sociales.
+- Calculateur de congés.
+- Outils de conformité RH.
+- Générateur de documents juridiques.
+- Accompagnement professionnel.
+
+Ne pas implémenter de calcul juridique en production sans règles vérifiées, datées et testées.
+
+## 18. Espace personnel
+
+La consultation du corpus juridique public ne doit pas nécessiter la création d'un compte.
+
+L'espace personnel doit permettre :
+
+- Inscription et connexion.
+- Vérification de l'adresse électronique.
+- Réinitialisation du mot de passe.
+- Favoris.
+- Collections documentaires.
+- Historique de consultation.
+- Recherches sauvegardées.
+- Alertes juridiques.
+- Notes personnelles.
+- Préférences de notification.
+- Export des références.
+- Gestion des données personnelles.
+
+Prévoir une authentification classique et éventuellement Google.
+
+Les fonctionnalités personnelles ne doivent pas perturber l'expérience documentaire publique.
+
+## 19. Administration et back-office éditorial
+
+Créer une interface d'administration distincte de la plateforme publique.
+
+### Gestion documentaire
+
+Permettre :
+
+- Création de documents.
+- Importation de PDF.
+- Importation de données structurées.
+- Extraction de texte.
+- Structuration en articles.
+- Gestion des métadonnées.
+- Gestion des sources.
+- Gestion des versions.
+- Gestion des relations entre documents.
+- Détection des doublons.
+- Gestion des pièces jointes.
+- Prévisualisation.
+- Publication.
+- Archivage.
+- Correction.
+- Réindexation.
+
+### Workflow éditorial
+
+Mettre en place les états suivants :
+
+Brouillon → Importé → En vérification → Validé → Publié → Archivé.
+
+Une extraction automatique ou un résultat OCR ne doit jamais être publié sans contrôle approprié.
+
+### Rôles
+
+- Super-administrateur.
+- Administrateur documentaire.
+- Juriste validateur.
+- Éditeur juridique.
+- Contributeur.
+- Utilisateur.
+
+Appliquer un contrôle d'accès par rôle et conserver un journal d'audit.
+
+Prévoir une interface de traitement des signalements d'erreurs.
+
+## 20. Sources et fiabilité juridique
+
+Identifier les sources institutionnelles et documentaires pertinentes, notamment :
+
+- Journal officiel de la République de Côte d'Ivoire.
+- Secrétariat général du Gouvernement.
+- Ministères compétents en matière de travail et de protection sociale.
+- Caisse nationale de prévoyance sociale.
+- Caisse nationale d'assurance maladie.
+- Juridictions ivoiriennes.
+- Organisation internationale du travail.
+- Bases documentaires internationales pertinentes.
+
+Vérifier leur disponibilité, leur authenticité, leur actualité et leurs conditions de réutilisation avant toute intégration.
+
+Chaque document doit être associé à sa provenance.
+
+Conserver, lorsque cela est autorisé :
+
+- URL originale.
+- Fichier source.
+- Date de récupération.
+- Référence de publication.
+- Empreinte numérique du fichier.
+- Date de vérification.
+- Identité ou rôle du validateur.
+
+Ne jamais générer de faux textes de loi, faux articles, fausses décisions ou fausses références.
+
+Si une donnée n'est pas disponible, afficher explicitement son indisponibilité.
+
+Les données de démonstration doivent être isolées, clairement identifiées et exclues du corpus juridique public en production.
+
+## 21. Architecture technique
+
+Utiliser une architecture moderne, modulaire et maintenable.
+
+### Frontend
+
+- Next.js avec App Router.
+- TypeScript en mode strict.
+- React.
+- Tailwind CSS v4.
+- Composants UI personnalisés.
+- Server Components lorsque pertinent.
+- Client Components limités aux interactions nécessaires.
+
+### Backend
+
+- API REST structurée.
+- Couche métier indépendante de l'interface.
+- PostgreSQL.
+- Prisma ORM.
+- Validation des données avec Zod.
+- Authentification sécurisée.
+- Gestion des rôles et permissions.
+- Traitements asynchrones pour les imports et indexations.
+
+### Recherche
+
+Utiliser PostgreSQL Full Text Search pour une première version maîtrisée.
+
+Prévoir une abstraction permettant d'intégrer ultérieurement Meilisearch ou OpenSearch si le volume documentaire et les besoins de recherche le justifient.
+
+### Stockage documentaire
+
+Utiliser un stockage compatible S3 pour les documents PDF et fichiers sources.
+
+### Architecture générale
+
+Privilégier un monolithe modulaire pour le MVP.
+
+Éviter une architecture microservices prématurée.
+
+Séparer les domaines fonctionnels afin de permettre une évolution progressive de la plateforme.
+
+## 22. Modèle de données
+
+Concevoir un modèle relationnel comprenant au minimum les entités suivantes :
+
+- User
+- Role
+- Permission
+- LegalDocument
+- DocumentType
+- LegalDocumentVersion
+- DocumentNode
+- Article
+- ArticleVersion
+- LegalReference
+- LegalRelationship
+- Amendment
+- LegalStatus
+- OfficialSource
+- SourceFile
+- IssuingAuthority
+- Jurisdiction
+- CourtDecision
+- CollectiveAgreement
+- InternationalInstrument
+- Topic
+- Keyword
+- LegalCommentary
+- EditorialPublication
+- PracticalResource
+- Bookmark
+- Collection
+- SavedSearch
+- LegalAlert
+- Notification
+- ImportJob
+- EditorialReview
+- ErrorReport
+- AuditLog
+
+Prévoir des relations entre les documents, leurs versions, leurs articles, leurs sources et les textes qui les modifient.
+
+Utiliser des identifiants stables, des slugs lisibles et des contraintes d'intégrité référentielle.
+
+Séparer la date d'enregistrement informatique de la période d'application juridique.
+
+## 23. Routes principales
+
+Prévoir notamment les routes suivantes :
+
+- /
+- /recherche
+- /recherche-avancee
+- /codes
+- /codes/[slug]
+- /codes/[slug]/articles/[articleId]
+- /lois-reglements
+- /textes/[slug]
+- /textes/[slug]/versions
+- /textes/[slug]/comparaison
+- /jurisprudence
+- /jurisprudence/[slug]
+- /conventions-collectives
+- /conventions-collectives/[slug]
+- /normes-internationales
+- /normes-internationales/[slug]
+- /thematiques
+- /thematiques/[slug]
+- /actualites
+- /actualites/[slug]
+- /ressources
+- /ressources/[slug]
+- /employeurs
+- /salaries
+- /glossaire
+- /sources
+- /methodologie
+- /aide
+- /a-propos
+- /contact
+- /connexion
+- /inscription
+- /espace-personnel
+- /espace-personnel/favoris
+- /espace-personnel/collections
+- /espace-personnel/alertes
+- /administration
+
+Toutes les pages doivent être réellement interconnectées.
+
+Ne pas créer de boutons inactifs, de liens fictifs ou de routes vides présentées comme fonctionnelles.
+
+## 24. API backend
+
+Prévoir les endpoints nécessaires à la consultation et à l'administration :
+
+- GET /api/v1/search
+- GET /api/v1/codes
+- GET /api/v1/documents
+- GET /api/v1/documents/:id
+- GET /api/v1/documents/:id/versions
+- GET /api/v1/documents/:id/structure
+- GET /api/v1/documents/:id/relationships
+- GET /api/v1/articles/:id
+- GET /api/v1/articles/:id/versions
+- GET /api/v1/jurisprudence
+- GET /api/v1/collective-agreements
+- GET /api/v1/topics
+- GET /api/v1/sources
+- POST /api/v1/bookmarks
+- POST /api/v1/alerts
+- POST /api/v1/error-reports
+- POST /api/v1/admin/documents
+- POST /api/v1/admin/imports
+- POST /api/v1/admin/reviews
+- POST /api/v1/admin/publications
+
+Documenter les API, leurs paramètres, leurs réponses, les erreurs et les permissions nécessaires.
+
+Prévoir pagination, filtrage, tri et limitation des requêtes.
+
+## 25. Accessibilité et adaptation aux usages ivoiriens
+
+Concevoir la plateforme pour des conditions d'accès variées.
+
+Prendre en compte :
+
+- Consultation majoritairement mobile.
+- Connexions Internet lentes ou instables.
+- Appareils de puissance limitée.
+- Utilisateurs non spécialistes du droit.
+- Professionnels ayant besoin d'accéder rapidement aux références.
+
+Optimiser :
+
+- Poids des pages.
+- Chargement des ressources.
+- Mise en cache.
+- Navigation au clavier.
+- Contrastes.
+- Lecteurs d'écran.
+- Taille des zones interactives.
+- Lecture des documents longs.
+- Impression des textes.
+
+Viser la conformité WCAG 2.2 niveau AA.
+
+Éviter les vidéos, images et animations lourdes lorsqu'elles n'apportent aucune valeur documentaire.
+
+## 26. SEO et découvrabilité
+
+Mettre en place :
+
+- Rendu serveur.
+- Métadonnées dynamiques.
+- Titres et descriptions uniques.
+- URLs canoniques.
+- Sitemap XML.
+- Robots.txt.
+- Fils d'Ariane.
+- Données structurées pertinentes.
+- Maillage interne.
+- Indexation des textes et articles.
+- Gestion des versions historiques.
+- Redirections permanentes.
+- Pages 404 utiles.
+
+Utiliser la langue française et le contexte géographique ivoirien.
+
+Ne pas indexer les espaces privés, brouillons, pages administratives ou données de démonstration.
+
+## 27. Sécurité et conformité
+
+Mettre en place :
+
+- Protection contre les injections SQL.
+- Protection XSS et CSRF selon les mécanismes utilisés.
+- Validation serveur.
+- Contrôle d'accès.
+- Sessions sécurisées.
+- Limitation des requêtes.
+- Protection des fichiers importés.
+- Sauvegardes.
+- Journalisation.
+- Gestion des secrets.
+- Politique de confidentialité.
+- Gestion des droits des utilisateurs.
+- Procédures de correction documentaire.
+
+Prendre en compte la réglementation ivoirienne applicable à la protection des données personnelles et les obligations pertinentes liées à l'activité réelle de Socialeg.
+
+Ne pas revendiquer une conformité juridique sans vérification.
+
+## 28. Intelligence artificielle
+
+L'intelligence artificielle ne doit pas constituer l'identité visuelle ni l'expérience principale de Socialeg.
+
+Elle pourra être intégrée ultérieurement pour :
+
+- Assistance à l'indexation.
+- Classification documentaire.
+- Extraction de métadonnées.
+- Détection des relations entre textes.
+- Recherche sémantique.
+- Assistance à la synthèse.
+- Explication de notions juridiques.
+
+Toute réponse juridique assistée par IA devra citer des sources vérifiables, distinguer information et conseil juridique, et signaler les incertitudes.
+
+Aucun contenu normatif généré par IA ne doit remplacer un texte juridique authentique.
+
+## 29. Périmètre de développement
+
+### MVP — Fondation documentaire
+
+Développer en priorité :
+
+- Design system.
+- Page d'accueil.
+- Navigation.
+- Bibliothèque des codes.
+- Consultation des textes et articles.
+- Recherche simple et avancée.
+- Métadonnées et sources.
+- Gestion initiale des versions.
+- Index thématique.
+- Parcours employeurs et salariés.
+- Administration documentaire.
+- Workflow de validation.
+- Authentification.
+- Favoris.
+- Responsive design.
+- SEO.
+- Accessibilité.
+
+### V1 — Enrichissement documentaire
+
+Ajouter :
+
+- Jurisprudence enrichie.
+- Conventions collectives.
+- Comparaison avancée des versions.
+- Consultation à une date donnée.
+- Alertes juridiques.
+- Collections personnelles.
+- Actualités.
+- Encyclopédie juridique.
+- Exports documentaires.
+- Ressources pratiques.
+
+### V2 — Écosystème LegalTech
+
+Prévoir :
+
+- Outils SaaS RH.
+- Simulateurs juridiques.
+- Génération documentaire.
+- Services juridiques.
+- Abonnements professionnels.
+- Espaces organisations.
+- Accompagnement professionnel.
+- API documentaire publique.
+- Recherche sémantique.
+- Assistance juridique intelligente sourcée.
+
+Maintenir l'accès au corpus juridique public comme fonction centrale de la plateforme.
+
+## 30. Méthodologie d'exécution
+
+Ne pas commencer directement par générer une page d'accueil générique.
+
+Procéder par phases.
+
+### Phase 1 — Analyse
+
+- Étudier l'architecture fonctionnelle de Légifrance.
+- Étudier les plateformes documentaires juridiques de référence.
+- Identifier les bonnes pratiques UX.
+- Identifier les sources juridiques ivoiriennes disponibles.
+- Évaluer les contraintes de collecte et de réutilisation.
+- Établir la cartographie des fonctionnalités.
+
+### Phase 2 — Conception produit
+
+- Définir les personas.
+- Construire l'arborescence.
+- Définir les parcours utilisateurs.
+- Établir les wireframes.
+- Concevoir les interfaces documentaires.
+- Définir le design system.
+- Établir le modèle de données.
+
+### Phase 3 — Fondation technique
+
+- Initialiser le projet.
+- Configurer les dépendances.
+- Structurer les modules.
+- Configurer la base de données.
+- Créer les migrations.
+- Mettre en place les composants fondamentaux.
+- Configurer les tests.
+
+### Phase 4 — Développement documentaire
+
+- Développer les codes.
+- Développer les textes.
+- Développer les articles.
+- Développer les versions.
+- Développer la recherche.
+- Développer les relations documentaires.
+
+### Phase 5 — Administration
+
+- Développer les imports.
+- Développer le workflow éditorial.
+- Développer la validation.
+- Développer les permissions.
+- Développer la journalisation.
+
+### Phase 6 — Fonctionnalités utilisateurs
+
+- Authentification.
+- Favoris.
+- Parcours par profil.
+- Collections.
+- Alertes selon le périmètre retenu.
+
+### Phase 7 — Vérification
+
+- Tests unitaires.
+- Tests d'intégration.
+- Tests end-to-end avec Playwright.
+- Vérification des liens.
+- Tests responsive.
+- Audit d'accessibilité.
+- Audit SEO.
+- Audit de sécurité.
+- Vérification de l'intégrité documentaire.
+- Audit des performances.
+
+À la fin de chaque phase, produire un rapport indiquant :
+
+- Fonctionnalités réalisées.
+- Fichiers créés et modifiés.
+- Décisions techniques.
+- Tests exécutés.
+- Résultats obtenus.
+- Problèmes identifiés.
+- Fonctionnalités restantes.
+- Recommandations pour la phase suivante.
+
+Ne pas déclarer une fonctionnalité terminée si elle n'a pas été vérifiée.
+
+## 31. Livrables attendus
+
+Fournir :
+
+- Projet Next.js fonctionnel.
+- Code source organisé.
+- Design system documenté.
+- Architecture technique.
+- Schéma de base de données.
+- Migrations.
+- Documentation API.
+- Documentation d'installation.
+- Documentation d'administration.
+- Documentation du processus éditorial.
+- Inventaire des sources.
+- Tests automatisés.
+- Rapports d'audit.
+- Backlog priorisé.
+- Feuille de route MVP, V1 et V2.
+- Instructions de déploiement.
+- Fichier .env.example sans secrets.
+
+## 32. Critères d'acceptation
+
+Le projet sera considéré comme satisfaisant si :
+
+- Son identité visuelle est originale et professionnelle.
+- Il ne ressemble pas à une interface générique générée par IA.
+- La navigation est cohérente.
+- Les pages sont réellement interconnectées.
+- Les textes sont structurés et consultables.
+- Les sources sont traçables.
+- Les versions juridiques sont conservées.
+- La recherche fonctionne réellement.
+- Les données fictives ne sont pas présentées comme authentiques.
+- L'administration permet de maintenir le corpus.
+- La plateforme est accessible sur mobile.
+- Les tests techniques sont concluants.
+- Le projet est maintenable et évolutif.
+
+## Instruction finale
+
+Construis Socialeg comme une véritable bibliothèque numérique du droit social ivoirien, et non comme une démonstration visuelle de LegalTech.
+
+La qualité de l'architecture documentaire, la fiabilité juridique, la recherche, la lisibilité et l'expérience de consultation doivent primer sur les effets graphiques.
+
+Commence par produire le dossier d'analyse, l'architecture fonctionnelle, la direction artistique, les wireframes des écrans principaux et le plan de développement.
+
+Présente tes recommandations et les décisions nécessitant une validation avant de commencer l'implémentation.
+
+Si un projet existe déjà dans l'environnement de travail, analyse intégralement son architecture avant toute modification et préserve les fonctionnalités existantes pertinentes.
+
+Ne choisis pas la facilité d'un template générique. Construis une identité propre à Socialeg.
+
+## **2. Références visuelles que je recommande**
+
+Je ne prendrais pas uniquement Légifrance comme référence. Je combinerais plusieurs plateformes pour obtenir une identité plus contemporaine.
+
+[Légifrance - legifrance.gouv.fr - Annuaire Justice](https://images.openai.com/static-rsc-4/6FIym7VY6IHXa9inb1V4XcKmq4RB7Myhh9rSTjScPYllhG2fVuHBFL9Rhwnwhhv7rFH1WqOGojgTT6vb8G-bzl7hHDTwqU0cjUrBE2CHwxUANnash_Wq3DihijbUPnJ61UxixQ45PEAhALGTFiItyAXU71gcavw9cLDHXgV2tVM?purpose=inline)
+
+**Légifrance**
+
+Architecture juridique, hiérarchie des textes, versionnement et consultation des codes.
+
+[legifrance.gouv.fr](https://www.legifrance.gouv.fr/?utm_source=chatgpt.com)
+
+[The Scottish Parliament and law making: Week 4: Figure 10 The official home of UK legislation | OpenLearn - Open University](https://images.openai.com/static-rsc-4/FvkueKouxjwiSbruvD8S2Kp_xrAbAZa25lRn5ls2bPBC0GOqp0765n-oZovV39kW_cqIiyntfMKLvcihPLqCnPN6jKI7OAWzDKYOc9JW7eU6dn9XGaGEdYTup-IajnvE5rCIEHuCABznUl1kHagDx8i7AuXXY5aMrF2ldLM8JGk?purpose=inline)
+
+**Legislation.gov.uk**
+
+Consultation des textes législatifs, navigation entre articles et gestion des modifications.
+
+[legislation.gov.uk](https://www.legislation.gov.uk/?utm_source=chatgpt.com)
+
+[CanLII, in collaboration with the Alberta Law Foundation, is excited to announce a new survey conducted by the award-winning market research agency, Lux Insights Inc.. This survey aims to assess the… | CanLII](https://images.openai.com/static-rsc-4/kQVkR9a_aYrQ4vPIqYWshpgZg_5dAKgux3dsWrlBLYjCyjV4dtSg-ZxhNJCccKy_2Ywa3Qm5iJL6euR3p7BG22ocGcTqd_QPPMLDWu_bBjexLh3cW0hGzLVumFrvrU3JvC9rZWH1d1tn5Pbg5AGu3wymWibrT8uaFZgmhCmZa9g?purpose=inline)
+
+**CanLII**
+
+Recherche juridique, jurisprudence et présentation des résultats documentaires.
+
+[canlii.org](https://www.canlii.org/?utm_source=chatgpt.com)
+
+[And We Mean Everyone – LII News](https://images.openai.com/static-rsc-4/4MutvY4bHJX3SkZFmI5pid054WauscOT-53kd_xtcvxx6NR-3-KMi-DkqRbzEL4Xbw2s8W7d_llSPhQ_C-Y2pSR6g1l40UAeL2qlwUXUd5eG56Xjv16RMbdJ3DQnNRSJYer08-FMyvlusVDpaN6DPQDKocW3lZPi6KB8cotwITI?purpose=inline)
+
+**Legal Information Institute**
+
+Encyclopédie juridique, pédagogie et maillage entre les ressources.
+
+[law.cornell.edu](https://www.law.cornell.edu/?utm_source=chatgpt.com)
+
+[Dalloz Actualité | Éditions Dalloz | Boutique Lefebvre Dalloz](https://images.openai.com/static-rsc-4/uCu55dsBL0ymbW-DQSKsAQoApmOTNl2TMuRFYpR-GFTCgnll1xtXLjhFShFQ7NxATnTV4ooN7juiklrj9kw2RwLsDBcXZqhg2pg-UbL530ocMXcqSotV0Gk8GOXFZbyEpolkapdtQ_MYngCnfe-z70t6HfBHuUwO8tQZR-7OBqc?purpose=inline)
+
+**Dalloz**
+
+Identité éditoriale, présentation des actualités et crédibilité professionnelle.
+
+[dalloz.fr](https://www.dalloz.fr/?utm_source=chatgpt.com)
+
+## **3. Direction artistique proposée pour Socialeg**
+
+# **socialeg.**
+
+Le droit social ivoirien, accessible à tous.
+
+**Palette chromatique**
+
+Institutionnel
+
+\#173F35
+
+Secondaire
+
+\#315B4C
+
+Ivoire
+
+\#F8F7F2
+
+Blanc
+
+\#FFFFFF
+
+Encre
+
+\#202522
+
+Gris
+
+\#66706A
+
+Bordure
+
+\#DDE1DC
+
+Ocre
+
+\#B67D42
+
+**Système typographique**
+
+## **4. Maquette conceptuelle de la page d'accueil**
+
+Voici la structure visuelle que je privilégierais, loin des interfaces classiques générées par IA.
+
+Wireframe conceptuel — partie supérieure de la page d'accueil.
+
+## **5. Interface de consultation d'un code juridique**
+
+C'est probablement l'écran le plus important de toute la plateforme. Il mérite davantage d'attention que la page d'accueil.
+
+Wireframe documentaire — sommaire, lecture juridique et métadonnées. Aucun article fictif n'est utilisé.
+
+## **6. Architecture stratégique de Socialeg**
+
+Je recommande de construire Socialeg autour de quatre piliers complémentaires.
+
+# **SOCIALEG**
+
+Écosystème du droit social ivoirien
+
+**Socialeg Droit**
+
+Codes, législation, jurisprudence et conventions.
+
+Fondation prioritaire
+
+**Socialeg Éditions**
+
+Actualités, doctrine, analyses et guides juridiques.
+
+**Socialeg Outils**
+
+Simulateurs, conformité RH et logiciels SaaS.
+
+**Socialeg Services**
+
+Prestations et accompagnement professionnel.
+
+| Fonctionnalités                | MVP | V1 | V2 |
+| ------------------------------ | --- | -- | -- |
+| Bibliothèque juridique         | ✓   | ✓  | ✓  |
+| Moteur de recherche            | ✓   | ✓  | ✓  |
+| Consultation des codes         | ✓   | ✓  | ✓  |
+| Administration documentaire    | ✓   | ✓  | ✓  |
+| Versionnement initial          | ✓   | ✓  | ✓  |
+| Jurisprudence enrichie         | —   | ✓  | ✓  |
+| Veille juridique               | —   | ✓  | ✓  |
+| Comparaison avancée des textes | —   | ✓  | ✓  |
+| Simulateurs juridiques         | —   | —  | ✓  |
+| Outils SaaS RH                 | —   | —  | ✓  |
+| Prestations professionnelles   | —   | —  | ✓  |
+| Assistance juridique IA        | —   | —  | ✓  |
+
+## **7. Mes recommandations avant de lancer le développement**
+
+- **Ne pas commencer par les services payants.** Construire d'abord une base documentaire qui établit la crédibilité de Socialeg.
+- **Maintenir la consultation juridique publique gratuite.** Monétiser ensuite les outils professionnels, les services et les fonctionnalités avancées.
+- **Investir dans le back-office dès le MVP.** La collecte, la consolidation et l'actualisation des textes représenteront une part considérable du travail.
+- **Ne pas confondre modernité et décoration.** La modernité de Socialeg doit résider dans son ergonomie, sa recherche, ses performances et son architecture.
+- **Privilégier la fiabilité à l'exhaustivité initiale.** Un corpus limité, authentique et correctement maintenu est préférable à des milliers de documents non vérifiés.
+
+Les couleurs, les typographies, la stack technique et les noms des quatre piliers sont des propositions de conception, et non des décisions définitives. La disponibilité effective des sources juridiques ivoiriennes et leurs conditions de réutilisation restent également à vérifier.
+
+**L'ambition de Socialeg ne devrait pas être simplement de devenir le Légifrance ivoirien du droit social, mais de devenir une infrastructure de référence permettant d'accéder au droit social ivoirien, de le comprendre et de l'appliquer.**
