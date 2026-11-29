@@ -1,46 +1,43 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, Calculator, ExternalLink, Newspaper, Scale, Send } from 'lucide-react';
-import { GLOSSARY_ENTRIES, OFFICIAL_SOURCES } from '../data/sources';
 import { Breadcrumbs } from '../components/LegalBadges';
 import { formatFrenchDate } from '../lib/versionDiff';
 import { useApp } from '../context/AppContext';
 import type { ErrorReportItem } from '../types/legal';
 
 export function GlossaryPage() {
+  const { glossary } = useApp();
   const [selectedLetter, setSelectedLetter] = useState<string>('ALL');
   const [query, setQuery] = useState('');
 
   const letters = useMemo(() => {
-    return Array.from(new Set(GLOSSARY_ENTRIES.map((g) => g.letter))).sort();
-  }, []);
+    return Array.from(new Set(glossary.map((g) => g.letter))).sort();
+  }, [glossary]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return GLOSSARY_ENTRIES.filter((entry) => {
+    return glossary.filter((entry) => {
       if (selectedLetter !== 'ALL' && entry.letter !== selectedLetter) return false;
       if (q && !`${entry.term} ${entry.definition}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [selectedLetter, query]);
+  }, [glossary, selectedLetter, query]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Breadcrumbs items={[{ label: 'Accueil', to: '/' }, { label: 'Glossaire juridique' }]} />
 
-      <header className="pb-6 border-b border-[#DDE1DC]">
-        <p className="text-xs uppercase tracking-[0.12em] text-[#66706A] font-medium mb-2">
-          Vocabulaire du droit social ivoirien
-        </p>
-        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#173F35]">Glossaire juridique</h1>
-        <p className="text-base text-[#202522] mt-2 max-w-3xl leading-relaxed">
+      <header className="pb-6 border-b border-border">
+        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">Glossaire juridique</h1>
+        <p className="text-sm sm:text-base text-muted-foreground mt-2 max-w-3xl leading-relaxed">
           Définitions rigoureuses des notions clés du droit du travail et de la prévoyance sociale en République de Côte d’Ivoire, reliées aux articles officiels correspondants.
         </p>
       </header>
 
-      <div className="mt-6 bg-[#F8F7F2] border border-[#DDE1DC] rounded-sm p-4 space-y-4">
+      <div className="mt-6 g-card p-5 space-y-4">
         <div className="max-w-md">
-          <label htmlFor="gloss-q" className="block text-xs font-medium text-[#66706A] mb-1">
+          <label htmlFor="gloss-q" className="block text-xs font-semibold text-muted-foreground mb-1.5">
             Rechercher un terme juridique
           </label>
           <input
@@ -49,7 +46,7 @@ export function GlossaryPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Ex. DISA, SMIG, préavis, chômage technique…"
-            className="w-full border border-[#DDE1DC] bg-white rounded-sm px-3 py-2 text-sm"
+            className="w-full border border-border bg-surface rounded-lg px-3 py-2 text-sm"
           />
         </div>
 
@@ -57,23 +54,23 @@ export function GlossaryPage() {
           <button
             type="button"
             onClick={() => setSelectedLetter('ALL')}
-            className={`px-2.5 py-1 text-xs rounded-sm border cursor-pointer ${
+            className={`px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
               selectedLetter === 'ALL'
-                ? 'bg-[#173F35] text-white border-[#173F35] font-medium'
-                : 'bg-white border-[#DDE1DC] text-[#202522]'
+                ? 'g-btn-primary'
+                : 'bg-surface text-foreground hover:bg-primary-subtle hover:text-primary'
             }`}
           >
-            Toutes ({GLOSSARY_ENTRIES.length})
+            Toutes ({glossary.length})
           </button>
           {letters.map((letter) => (
             <button
               key={letter}
               type="button"
               onClick={() => setSelectedLetter(letter)}
-              className={`w-8 py-1 text-xs rounded-sm border cursor-pointer ${
+              className={`w-8 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
                 selectedLetter === letter
-                  ? 'bg-[#173F35] text-white border-[#173F35] font-medium'
-                  : 'bg-white border-[#DDE1DC] text-[#202522] hover:bg-white/70'
+                  ? 'g-btn-primary'
+                  : 'bg-surface text-foreground hover:bg-primary-subtle hover:text-primary'
               }`}
             >
               {letter}
@@ -82,15 +79,15 @@ export function GlossaryPage() {
         </nav>
       </div>
 
-      <dl className="mt-6 divide-y divide-[#DDE1DC] border-t border-b border-[#DDE1DC]">
+      <dl className="mt-6 space-y-3">
         {filtered.map((item) => (
-          <div key={item.term} className="py-5 grid grid-cols-1 md:grid-cols-12 gap-3">
-            <dt className="md:col-span-4 font-serif text-lg font-semibold text-[#173F35]">{item.term}</dt>
-            <dd className="md:col-span-8 text-sm text-[#202522] leading-relaxed">
+          <div key={item.term} className="g-card-interactive p-5 grid grid-cols-1 md:grid-cols-12 gap-3">
+            <dt className="md:col-span-4 font-serif text-lg font-semibold text-foreground">{item.term}</dt>
+            <dd className="md:col-span-8 text-sm text-foreground leading-relaxed">
               <p>{item.definition}</p>
               {item.legalReference && (
                 <p className="mt-2 text-xs">
-                  <Link to={item.legalReference.path} className="text-[#173F35] font-medium hover:underline">
+                  <Link to={item.legalReference.path} className="text-primary font-medium hover:underline">
                     Texte de référence : {item.legalReference.label} →
                   </Link>
                 </p>
@@ -104,49 +101,47 @@ export function GlossaryPage() {
 }
 
 export function SourcesPage() {
+  const { sources } = useApp();
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Breadcrumbs items={[{ label: 'Accueil', to: '/' }, { label: 'Sources officielles' }]} />
 
-      <header className="pb-6 border-b border-[#DDE1DC]">
-        <p className="text-xs uppercase tracking-[0.12em] text-[#66706A] font-medium mb-2">
-          Traçabilité documentaire — République de Côte d’Ivoire
-        </p>
-        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#173F35]">
+      <header className="pb-6 border-b border-border">
+        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
           Inventaire des sources officielles
         </h1>
-        <p className="text-base text-[#202522] mt-2 max-w-3xl leading-relaxed">
+        <p className="text-sm sm:text-base text-muted-foreground mt-2 max-w-3xl leading-relaxed">
           Socialeg est une plateforme indépendante d’information juridique. Seules les publications officielles du Journal officiel de la République de Côte d’Ivoire (JORCI) et des autorités publiques compétentes font foi.
         </p>
       </header>
 
-      <div className="mt-6 divide-y divide-[#DDE1DC] border-t border-b border-[#DDE1DC]">
-        {OFFICIAL_SOURCES.map((src) => (
-          <article key={src.id} className="py-6 grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="mt-6 space-y-4">
+        {sources.map((src) => (
+          <article key={src.id} className="g-card-interactive p-6 grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-4">
-              <p className="font-mono text-xs font-semibold text-[#173F35]">{src.acronym}</p>
-              <h2 className="font-serif text-xl font-semibold text-[#202522] mt-1">{src.name}</h2>
+              <p className="font-mono text-xs font-semibold text-primary">{src.acronym}</p>
+              <h2 className="font-serif text-xl font-semibold text-foreground mt-1">{src.name}</h2>
               <a
                 href={src.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-[#173F35] hover:underline mt-2"
+                className="inline-flex items-center gap-1 text-xs text-primary hover:underline mt-2"
               >
                 <span>{src.url}</span>
                 <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </a>
             </div>
-            <div className="lg:col-span-8 space-y-2 text-sm text-[#202522]">
+            <div className="lg:col-span-8 space-y-2 text-sm text-foreground">
               <p>
-                <span className="font-semibold text-[#173F35]">Disponibilité :</span> {src.availability}
+                <span className="font-semibold text-foreground">Disponibilité :</span> {src.availability}
               </p>
               <p>
-                <span className="font-semibold text-[#173F35]">Politique de réutilisation :</span> {src.reusePolicy}
+                <span className="font-semibold text-foreground">Politique de réutilisation :</span> {src.reusePolicy}
               </p>
               <p>
-                <span className="font-semibold text-[#173F35]">Contrôle éditorial :</span> {src.verificationNotes}
+                <span className="font-semibold text-foreground">Contrôle éditorial :</span> {src.verificationNotes}
               </p>
-              <p className="text-xs text-[#66706A] tabular-nums">
+              <p className="text-xs text-muted-foreground tabular-nums">
                 Dernier contrôle de source : {formatFrenchDate(src.lastCheckedAt)}
               </p>
             </div>
@@ -162,18 +157,18 @@ export function MethodologyPage() {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Breadcrumbs items={[{ label: 'Accueil', to: '/' }, { label: 'Méthodologie, consolidation & accessibilité' }]} />
 
-      <header className="pb-6 border-b border-[#DDE1DC]">
-        <p className="text-xs uppercase tracking-[0.12em] text-[#66706A] font-medium mb-2">
+      <header className="pb-6 border-b border-border">
+        <p className="text-xs uppercase tracking-[0.12em] text-muted-foreground font-medium mb-2">
           Rigueur éditoriale et gouvernance documentaire
         </p>
-        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#173F35]">
+        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
           Méthodologie éditoriale, consolidation et conformité
         </h1>
       </header>
 
-      <div className="mt-8 space-y-8 bg-white border border-[#DDE1DC] rounded-sm p-6 sm:p-8 text-sm text-[#202522] leading-relaxed">
+      <div className="mt-8 space-y-8 g-card-elevated p-6 sm:p-8 text-sm text-foreground leading-relaxed">
         <section>
-          <h2 className="font-serif text-2xl font-semibold text-[#173F35] mb-2">
+          <h2 className="font-serif text-2xl font-semibold text-foreground mb-2">
             1. Indépendance et statut juridique de la plateforme
           </h2>
           <p>
@@ -181,8 +176,8 @@ export function MethodologyPage() {
           </p>
         </section>
 
-        <section className="pt-6 border-t border-[#DDE1DC]">
-          <h2 className="font-serif text-2xl font-semibold text-[#173F35] mb-2">
+        <section className="pt-6 border-t border-border">
+          <h2 className="font-serif text-2xl font-semibold text-foreground mb-2">
             2. Politique de consolidation et chaîne de validation
           </h2>
           <p>
@@ -197,8 +192,8 @@ export function MethodologyPage() {
           </ol>
         </section>
 
-        <section className="pt-6 border-t border-[#DDE1DC]">
-          <h2 className="font-serif text-2xl font-semibold text-[#173F35] mb-2">
+        <section className="pt-6 border-t border-border">
+          <h2 className="font-serif text-2xl font-semibold text-foreground mb-2">
             3. Intégrité jurisprudentielle et anonymisation
           </h2>
           <p>
@@ -206,8 +201,8 @@ export function MethodologyPage() {
           </p>
         </section>
 
-        <section className="pt-6 border-t border-[#DDE1DC]">
-          <h2 className="font-serif text-2xl font-semibold text-[#173F35] mb-2">
+        <section className="pt-6 border-t border-border">
+          <h2 className="font-serif text-2xl font-semibold text-foreground mb-2">
             4. Politique relative à l’automatisation et aux aides éditoriales
           </h2>
           <p>
@@ -215,8 +210,8 @@ export function MethodologyPage() {
           </p>
         </section>
 
-        <section id="accessibilite" className="pt-6 border-t border-[#DDE1DC]">
-          <h2 className="font-serif text-2xl font-semibold text-[#173F35] mb-2">
+        <section id="accessibilite" className="pt-6 border-t border-border">
+          <h2 className="font-serif text-2xl font-semibold text-foreground mb-2">
             5. Accessibilité numérique (WCAG 2.2 AA)
           </h2>
           <p>
@@ -233,42 +228,42 @@ export function HelpPage() {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Breadcrumbs items={[{ label: 'Accueil', to: '/' }, { label: 'Aide à la recherche et à la consultation' }]} />
 
-      <header className="pb-6 border-b border-[#DDE1DC]">
-        <p className="text-xs uppercase tracking-[0.12em] text-[#66706A] font-medium mb-2">Guide d’utilisation</p>
-        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#173F35]">
+      <header className="pb-6 border-b border-border">
+        <p className="text-xs uppercase tracking-[0.12em] text-muted-foreground font-medium mb-2">Guide d’utilisation</p>
+        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
           Aide à la recherche juridique
         </h1>
       </header>
 
       <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-        <section className="bg-white border border-[#DDE1DC] rounded-sm p-6 space-y-2">
-          <h2 className="font-serif text-xl font-semibold text-[#173F35]">Rechercher par numéro d’article ou de loi</h2>
-          <p className="text-sm text-[#202522] leading-relaxed">
-            Saisissez directement une référence exacte telle que <code className="font-mono text-xs bg-[#F8F7F2] px-1.5 py-0.5 border border-[#DDE1DC]">Article 15.4</code>,{' '}
-            <code className="font-mono text-xs bg-[#F8F7F2] px-1.5 py-0.5 border border-[#DDE1DC]">2015-532</code> ou{' '}
-            <code className="font-mono text-xs bg-[#F8F7F2] px-1.5 py-0.5 border border-[#DDE1DC]">Décret 2022-988</code> : le moteur place la correspondance exacte en tête des résultats.
+        <section className="g-card p-6 space-y-2">
+          <h2 className="font-serif text-xl font-semibold text-foreground">Rechercher par numéro d’article ou de loi</h2>
+          <p className="text-sm text-foreground leading-relaxed">
+            Saisissez directement une référence exacte telle que <code className="font-mono text-xs bg-primary-subtle text-primary px-1.5 py-0.5 rounded-md">Article 15.4</code>,{' '}
+            <code className="font-mono text-xs bg-primary-subtle text-primary px-1.5 py-0.5 rounded-md">2015-532</code> ou{' '}
+            <code className="font-mono text-xs bg-primary-subtle text-primary px-1.5 py-0.5 rounded-md">Décret 2022-988</code> : le moteur place la correspondance exacte en tête des résultats.
           </p>
         </section>
 
-        <section className="bg-white border border-[#DDE1DC] rounded-sm p-6 space-y-2">
-          <h2 className="font-serif text-xl font-semibold text-[#173F35]">Expressions exactes et synonymes sociaux</h2>
-          <p className="text-sm text-[#202522] leading-relaxed">
+        <section className="g-card p-6 space-y-2">
+          <h2 className="font-serif text-xl font-semibold text-foreground">Expressions exactes et synonymes sociaux</h2>
+          <p className="text-sm text-foreground leading-relaxed">
             Utilisez les guillemets pour rechercher une expression littérale (ex.{' '}
-            <code className="font-mono text-xs bg-[#F8F7F2] px-1.5 py-0.5 border border-[#DDE1DC]">"licenciement économique"</code>). Le moteur reconnaît également les sigles courants (SMIG, CDD, CDI, CNPS, CMU, DISA, RSTI, OIT) et tolère l’absence d’accents.
+            <code className="font-mono text-xs bg-primary-subtle text-primary px-1.5 py-0.5 rounded-md">"licenciement économique"</code>). Le moteur reconnaît également les sigles courants (SMIG, CDD, CDI, CNPS, CMU, DISA, RSTI, OIT) et tolère l’absence d’accents.
           </p>
         </section>
 
-        <section className="bg-white border border-[#DDE1DC] rounded-sm p-6 space-y-2">
-          <h2 className="font-serif text-xl font-semibold text-[#173F35]">Consulter un article à une date donnée</h2>
-          <p className="text-sm text-[#202522] leading-relaxed">
+        <section className="g-card p-6 space-y-2">
+          <h2 className="font-serif text-xl font-semibold text-foreground">Consulter un article à une date donnée</h2>
+          <p className="text-sm text-foreground leading-relaxed">
             Dans la barre d’outils du Code du travail ou du Code de prévoyance sociale, sélectionnez une date (par exemple <span className="tabular-nums">01/01/2010</span>) pour afficher l’état du droit antérieur à la réforme de 2015 ou 2012, puis cliquez sur <strong>Comparer</strong> pour visualiser les ajouts et suppressions mot à mot.
           </p>
         </section>
 
-        <section className="bg-white border border-[#DDE1DC] rounded-sm p-6 space-y-2">
-          <h2 className="font-serif text-xl font-semibold text-[#173F35]">Favoris, dossiers et signalement</h2>
-          <p className="text-sm text-[#202522] leading-relaxed">
-            Enregistrez vos articles clés dans votre <Link to="/espace-personnel" className="text-[#173F35] underline">Espace personnel</Link>, ajoutez des notes privées et signalez toute anomalie documentaire via le bouton <strong>Signaler une erreur</strong> présent sur chaque fiche.
+        <section className="g-card p-6 space-y-2">
+          <h2 className="font-serif text-xl font-semibold text-foreground">Favoris, dossiers et signalement</h2>
+          <p className="text-sm text-foreground leading-relaxed">
+            Enregistrez vos articles clés dans votre <Link to="/espace-personnel" className="text-primary underline">Espace personnel</Link>, ajoutez des notes privées et signalez toute anomalie documentaire via le bouton <strong>Signaler une erreur</strong> présent sur chaque fiche.
           </p>
         </section>
       </div>
@@ -326,33 +321,33 @@ export function AboutPage() {
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Breadcrumbs items={[{ label: 'Accueil', to: '/' }, { label: 'À propos de Socialeg' }]} />
 
-      <header className="pb-6 border-b border-[#DDE1DC]">
-        <p className="text-xs uppercase tracking-[0.12em] text-[#66706A] font-medium mb-2">
+      <header className="pb-6 border-b border-border">
+        <p className="text-xs uppercase tracking-[0.12em] text-muted-foreground font-medium mb-2">
           socialeg. — Le droit social ivoirien, accessible à tous.
         </p>
-        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#173F35]">
+        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
           Mission et architecture de Socialeg
         </h1>
-        <p className="text-base text-[#202522] mt-3 max-w-3xl leading-relaxed">
+        <p className="text-base text-foreground mt-3 max-w-3xl leading-relaxed">
           Socialeg a pour mission de rendre le droit du travail et le droit de la prévoyance sociale de la République de Côte d’Ivoire lisibles, vérifiables, versionnés dans le temps et librement consultables par les citoyens, salariés, employeurs, juristes et chercheurs.
         </p>
       </header>
 
       <section className="mt-8">
-        <h2 className="font-serif text-2xl font-semibold text-[#173F35] mb-4">
+        <h2 className="font-serif text-2xl font-semibold text-foreground mb-4">
           Architecture stratégique autour de quatre piliers
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {pillars.map((p) => {
             const Icon = p.icon;
             return (
-              <div key={p.name} className="bg-white border border-[#DDE1DC] rounded-sm p-5">
-                <div className="flex items-center gap-2.5 text-[#173F35]">
-                  <Icon className="w-5 h-5" aria-hidden="true" />
-                  <h3 className="font-serif text-lg font-semibold">{p.name}</h3>
+              <div key={p.name} className="g-card p-5">
+                <div className="flex items-center gap-2.5 text-foreground">
+                  <Icon className="w-5 h-5 text-primary" aria-hidden="true" />
+                  <h3 className="font-serif text-lg font-semibold text-foreground">{p.name}</h3>
                 </div>
-                <p className="text-sm text-[#202522] mt-2 leading-relaxed">{p.desc}</p>
-                <p className="text-xs font-medium text-[#315B4C] mt-3">{p.badge}</p>
+                <p className="text-sm text-foreground mt-2 leading-relaxed">{p.desc}</p>
+                <p className="text-xs font-medium text-primary mt-3">{p.badge}</p>
               </div>
             );
           })}
@@ -360,22 +355,22 @@ export function AboutPage() {
       </section>
 
       <section className="mt-10">
-        <h2 className="font-serif text-2xl font-semibold text-[#173F35] mb-4">Feuille de route de déploiement</h2>
-        <div className="overflow-x-auto border border-[#DDE1DC] rounded-sm">
+        <h2 className="font-serif text-2xl font-semibold text-foreground mb-4">Feuille de route de déploiement</h2>
+        <div className="overflow-x-auto g-card-elevated">
           <table className="w-full text-left border-collapse text-sm bg-white">
             <thead>
-              <tr className="bg-[#F8F7F2] border-b border-[#DDE1DC] text-xs uppercase tracking-wider text-[#66706A]">
+              <tr className="bg-surface-secondary border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
                 <th className="py-3 px-4 font-semibold">Étape</th>
                 <th className="py-3 px-4 font-semibold">Périmètre fonctionnel et documentaire</th>
                 <th className="py-3 px-4 font-semibold">Avancement</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DDE1DC]">
+            <tbody className="divide-y divide-border">
               {roadmap.map((r) => (
                 <tr key={r.phase}>
-                  <td className="py-3 px-4 font-semibold text-[#173F35] whitespace-nowrap">{r.phase}</td>
-                  <td className="py-3 px-4 text-[#202522]">{r.scope}</td>
-                  <td className="py-3 px-4 text-xs font-medium text-[#315B4C] whitespace-nowrap">{r.status}</td>
+                  <td className="py-3 px-4 font-semibold text-foreground whitespace-nowrap">{r.phase}</td>
+                  <td className="py-3 px-4 text-foreground">{r.scope}</td>
+                  <td className="py-3 px-4 text-xs font-medium text-primary whitespace-nowrap">{r.status}</td>
                 </tr>
               ))}
             </tbody>
@@ -383,8 +378,8 @@ export function AboutPage() {
         </div>
       </section>
 
-      <section id="donnees-personnelles" className="mt-10 bg-[#F8F7F2] border border-[#DDE1DC] rounded-sm p-6 space-y-2 text-sm text-[#202522]">
-        <h2 className="font-serif text-xl font-semibold text-[#173F35]">
+      <section id="donnees-personnelles" className="mt-10 g-card p-6 space-y-2 text-sm text-foreground">
+        <h2 className="font-serif text-xl font-semibold text-foreground">
           Mentions légales et protection des données personnelles
         </h2>
         <p className="leading-relaxed">
@@ -396,7 +391,7 @@ export function AboutPage() {
 }
 
 export function ContactPage() {
-  const { submitErrorReport, user } = useApp();
+  const { submitErrorReport, submitContactMessage, user } = useApp();
   const [documentRef, setDocumentRef] = useState('');
   const [category, setCategory] = useState<ErrorReportItem['category']>('AUTRE');
   const [description, setDescription] = useState('');
@@ -415,13 +410,22 @@ export function ContactPage() {
       return;
     }
     setSubmitting(true);
-    const res = await submitErrorReport({
-      documentRef: documentRef.trim(),
-      documentPath: '/contact',
-      category,
-      description: description.trim(),
-      reporterEmail: email.trim() || undefined,
-    });
+    const res =
+      category === 'AUTRE' && email.trim().includes('@')
+        ? await submitContactMessage({
+            senderName: user?.name || email.trim().split('@')[0],
+            senderEmail: email.trim(),
+            organization: user?.organization,
+            subject: documentRef.trim(),
+            message: description.trim(),
+          })
+        : await submitErrorReport({
+            documentRef: documentRef.trim(),
+            documentPath: '/contact',
+            category,
+            description: description.trim(),
+            reporterEmail: email.trim() || undefined,
+          });
     setSubmitting(false);
     if (!res.ok) {
       setStatusMsg({ type: 'err', text: res.error || 'Erreur lors de l’envoi.' });
@@ -439,19 +443,19 @@ export function ContactPage() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Breadcrumbs items={[{ label: 'Accueil', to: '/' }, { label: 'Contact & signalement' }]} />
 
-      <header className="pb-6 border-b border-[#DDE1DC]">
-        <p className="text-xs uppercase tracking-[0.12em] text-[#66706A] font-medium mb-2">Équipe éditoriale Socialeg</p>
-        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#173F35]">
+      <header className="pb-6 border-b border-border">
+        <p className="text-xs uppercase tracking-[0.12em] text-muted-foreground font-medium mb-2">Équipe éditoriale Socialeg</p>
+        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
           Nous contacter ou signaler une anomalie documentaire
         </h1>
-        <p className="text-sm text-[#66706A] mt-2 leading-relaxed">
+        <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
           Ce formulaire est destiné aux signalements d’erreurs de texte, suggestions de textes officiels à intégrer ou questions sur notre méthodologie. Socialeg ne délivre pas de consultation juridique individuelle.
         </p>
       </header>
 
-      <form onSubmit={handleSubmit} className="mt-8 bg-white border border-[#DDE1DC] rounded-sm p-6 sm:p-8 space-y-5">
+      <form onSubmit={handleSubmit} className="mt-8 g-card p-6 sm:p-8 space-y-5">
         <div>
-          <label htmlFor="c-ref" className="block text-sm font-medium text-[#202522] mb-1">
+          <label htmlFor="c-ref" className="block text-sm font-medium text-foreground mb-1">
             Objet ou référence juridique concernée *
           </label>
           <input
@@ -461,19 +465,19 @@ export function ContactPage() {
             value={documentRef}
             onChange={(e) => setDocumentRef(e.target.value)}
             placeholder="Ex. Code du travail Art. 15.4, Décret SMIG, Suggestion de texte…"
-            className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm"
+            className="w-full border border-border rounded-md px-3 py-2 text-sm"
           />
         </div>
 
         <div>
-          <label htmlFor="c-cat" className="block text-sm font-medium text-[#202522] mb-1">
+          <label htmlFor="c-cat" className="block text-sm font-medium text-foreground mb-1">
             Catégorie de la demande
           </label>
           <select
             id="c-cat"
             value={category}
             onChange={(e) => setCategory(e.target.value as ErrorReportItem['category'])}
-            className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm bg-white"
+            className="w-full border border-border rounded-md px-3 py-2 text-sm bg-white"
           >
             <option value="TEXTE_INEXACT">Inexactitude dans un texte publié</option>
             <option value="STATUT_OBSOLETE">Statut juridique à actualiser</option>
@@ -484,7 +488,7 @@ export function ContactPage() {
         </div>
 
         <div>
-          <label htmlFor="c-desc" className="block text-sm font-medium text-[#202522] mb-1">
+          <label htmlFor="c-desc" className="block text-sm font-medium text-foreground mb-1">
             Message détaillé *
           </label>
           <textarea
@@ -494,12 +498,12 @@ export function ContactPage() {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Précisez votre demande et toute référence officielle utile…"
-            className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm"
+            className="w-full border border-border rounded-md px-3 py-2 text-sm"
           />
         </div>
 
         <div>
-          <label htmlFor="c-email" className="block text-sm font-medium text-[#202522] mb-1">
+          <label htmlFor="c-email" className="block text-sm font-medium text-foreground mb-1">
             Adresse électronique (facultative)
           </label>
           <input
@@ -508,17 +512,17 @@ export function ContactPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="vous@organisation.ci"
-            className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm"
+            className="w-full border border-border rounded-md px-3 py-2 text-sm"
           />
         </div>
 
         {statusMsg && (
           <p
             role="alert"
-            className={`text-sm px-4 py-3 rounded-sm border ${
+            className={`text-sm px-4 py-3 rounded-xl ${
               statusMsg.type === 'ok'
-                ? 'bg-[#173F35]/5 border-[#173F35]/30 text-[#173F35]'
-                : 'bg-[#8B2E2E]/5 border-[#8B2E2E]/30 text-[#8B2E2E]'
+                ? 'bg-primary-subtle text-primary'
+                : 'bg-status-danger-subtle text-status-danger'
             }`}
           >
             {statusMsg.text}
@@ -529,7 +533,7 @@ export function ContactPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#173F35] text-white rounded-sm hover:bg-[#315B4C] disabled:opacity-60 cursor-pointer"
+            className="g-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-xl disabled:opacity-60 cursor-pointer"
           >
             <Send className="w-4 h-4" aria-hidden="true" />
             <span>{submitting ? 'Transmission…' : 'Transmettre à la rédaction'}</span>
@@ -543,20 +547,20 @@ export function ContactPage() {
 export function NotFoundPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 text-center">
-      <p className="text-xs uppercase tracking-[0.15em] text-[#66706A] font-medium">Erreur 404</p>
-      <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#173F35] mt-2">
+      <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground font-medium">Erreur 404</p>
+      <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-foreground mt-2">
         Page juridique introuvable
       </h1>
-      <p className="text-sm text-[#66706A] mt-3 max-w-xl mx-auto leading-relaxed">
+      <p className="text-sm text-muted-foreground mt-3 max-w-xl mx-auto leading-relaxed">
         L’adresse demandée ne correspond à aucun texte, dossier ou rubrique publiée sur Socialeg. Vous pouvez revenir à l’accueil ou lancer une recherche dans le corpus ivoirien.
       </p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-        <Link to="/" className="px-5 py-2.5 text-sm font-medium bg-[#173F35] text-white rounded-sm hover:bg-[#315B4C]">
+        <Link to="/" className="g-btn-primary px-5 py-2.5 text-sm font-medium rounded-xl hover:no-underline">
           Retour à l’accueil
         </Link>
         <Link
           to="/recherche"
-          className="px-5 py-2.5 text-sm font-medium border border-[#173F35] text-[#173F35] rounded-sm hover:bg-[#F8F7F2]"
+          className="g-btn-tonal px-5 py-2.5 text-sm font-medium rounded-xl hover:no-underline"
         >
           Rechercher un texte
         </Link>

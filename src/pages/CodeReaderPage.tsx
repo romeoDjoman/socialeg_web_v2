@@ -11,9 +11,10 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Printer,
+  Scale,
+  ShieldCheck,
   StickyNote,
 } from 'lucide-react';
-import { LEGAL_CODES } from '../data/codesData';
 import { computeWordDiff, formatFrenchDate, formatLegalCitation, resolveVersionAtDate } from '../lib/versionDiff';
 import { normalizeText } from '../lib/searchEngine';
 import { useApp } from '../context/AppContext';
@@ -33,9 +34,9 @@ export function CodeReaderPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { isBookmarked, toggleBookmark, notes, saveNote, recordVisit } = useApp();
+  const { codes, isBookmarked, toggleBookmark, notes, saveNote, recordVisit } = useApp();
 
-  const code = LEGAL_CODES.find((c) => c.slug === slug);
+  const code = codes.find((c) => c.slug === slug);
 
   const deriveTabFromLocation = (): CodeViewTab => {
     const paramTab = searchParams.get('vue') as CodeViewTab | null;
@@ -135,11 +136,11 @@ export function CodeReaderPage() {
   if (!code || !currentArticle) {
     return (
       <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-12">
-        <h1 className="font-serif text-3xl text-[#173F35]">Code juridique introuvable</h1>
-        <p className="text-sm text-[#66706A] mt-2">
+        <h1 className="font-serif text-3xl text-foreground">Code juridique introuvable</h1>
+        <p className="text-sm text-muted-foreground mt-2">
           Le code demandé n’est pas encore disponible dans le corpus public de Socialeg.
         </p>
-        <Link to="/codes" className="inline-block mt-4 text-sm font-semibold text-[#173F35] hover:underline">
+        <Link to="/codes" className="inline-block mt-4 text-sm font-semibold text-primary hover:underline">
           ← Retour à la bibliothèque des codes
         </Link>
       </div>
@@ -234,16 +235,16 @@ export function CodeReaderPage() {
           type="button"
           onClick={() => toggleNode(node.id)}
           aria-expanded={!isCollapsed}
-          className="w-full flex items-start gap-1.5 text-left px-2 py-1.5 -mx-2 rounded-lg text-xs font-semibold text-[#202522] hover:text-[#173F35] hover:bg-white/75 soft-link-press cursor-pointer"
+          className="w-full flex items-start gap-1.5 text-left px-2 py-1.5 -mx-2 rounded-lg text-xs font-semibold text-foreground hover:text-foreground hover:bg-primary-subtle cursor-pointer"
         >
           {isCollapsed ? (
-            <ChevronRight className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#66706A]" aria-hidden="true" />
+            <ChevronRight className="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           ) : (
-            <ChevronDown className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#66706A]" aria-hidden="true" />
+            <ChevronDown className="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           )}
           <span>
-            <span className="text-[#173F35]">{node.label}</span>
-            {node.title ? <span className="font-normal text-[#66706A]"> · {node.title}</span> : null}
+            <span className="text-foreground">{node.label}</span>
+            {node.title ? <span className="font-normal text-muted-foreground"> · {node.title}</span> : null}
           </span>
         </button>
 
@@ -261,15 +262,15 @@ export function CodeReaderPage() {
                     if (activeTab !== 'texte') handleTabChange('texte');
                   }}
                   aria-current={isSelected ? 'location' : undefined}
-                  className={`block px-2.5 py-1.5 text-xs rounded-lg hover:no-underline soft-link-press ${
+                  className={`block px-2.5 py-1.5 text-xs rounded-lg hover:no-underline ${
                     isSelected
-                      ? 'bg-[#DCE5E0]/90 text-[#173F35] font-semibold shadow-[0_1px_2px_rgba(23,63,53,0.06)]'
-                      : 'text-[#202522] hover:bg-white/90 hover:text-[#173F35]'
+                      ? 'bg-primary-subtle text-primary font-semibold'
+                      : 'text-foreground hover:bg-primary-subtle-hover hover:text-primary'
                   }`}
                 >
                   <span className="block">{art.number}</span>
                   {art.title && (
-                    <span className="block text-[11px] text-[#66706A] truncate">{art.title}</span>
+                    <span className="block text-[11px] text-muted-foreground truncate">{art.title}</span>
                   )}
                 </Link>
               );
@@ -281,8 +282,8 @@ export function CodeReaderPage() {
   };
 
   const renderTocContent = () => (
-    <div className="bg-[#F8F7F2] border border-[#E3E7E2] rounded-2xl p-4 shadow-[0_2px_10px_rgba(23,63,53,0.04)]">
-      <h2 className="font-sans text-sm font-semibold text-[#202522] mb-3">Sommaire</h2>
+    <div className="g-card p-4">
+      <h2 className="font-sans text-sm font-semibold text-foreground mb-3">Sommaire</h2>
       <div className="mb-3">
         <label htmlFor="toc-article-search" className="sr-only">
           Rechercher un article dans ce code
@@ -293,7 +294,7 @@ export function CodeReaderPage() {
           value={tocFilter}
           onChange={(e) => setTocFilter(e.target.value)}
           placeholder="Rechercher un article…"
-          className="w-full bg-white border border-[#DDE3DE] rounded-xl px-3 py-1.5 text-xs text-[#202522] placeholder:text-[#66706A]"
+          className="w-full bg-white border border-border rounded-md px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground"
         />
       </div>
       <nav aria-label={`Sommaire du ${code.title}`} className="max-h-[65vh] overflow-y-auto pr-1">
@@ -312,22 +313,22 @@ export function CodeReaderPage() {
         ]}
       />
 
-      {/* Code Title Block — matches Interface_de_consultation_de_la_page_juridique.svg */}
-      <div className="pb-4">
-        <h1 className="font-serif text-3xl sm:text-[36px] font-medium text-[#202522] leading-tight">
+      {/* Code Title Block */}
+      <div className="pb-4 border-b border-border">
+        <h1 className="font-serif text-3xl sm:text-[36px] font-semibold text-foreground leading-tight">
           {code.title}
         </h1>
-        <p className="text-sm text-[#66706A] mt-1">
-          République de Côte d’Ivoire · Consultation documentaire · {code.reference}
+        <p className="text-sm text-muted-foreground mt-1">
+          République de Côte d’Ivoire · Consultation documentaire · <span className="font-mono text-xs text-primary font-medium">{code.reference}</span>
         </p>
       </div>
 
-      {/* Ivory Document Toolbar */}
-      <div className="bg-[#F8F7F2] border border-[#E3E7E2] rounded-2xl shadow-[0_2px_10px_rgba(23,63,53,0.04)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 mb-6 no-print">
+      {/* Document Consultation Toolbar */}
+      <div className="g-card px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 my-5 no-print">
         <div
           role="tablist"
           aria-label="Modes de consultation du code"
-          className="flex flex-wrap items-center gap-1 bg-[#EAECE7]/70 p-1 rounded-xl"
+          className="flex flex-wrap items-center gap-1"
         >
           {[
             { id: 'texte' as const, label: 'Texte intégral' },
@@ -341,10 +342,10 @@ export function CodeReaderPage() {
               type="button"
               aria-selected={activeTab === tab.id}
               onClick={() => handleTabChange(tab.id)}
-              className={`text-sm px-3 py-1.5 rounded-lg whitespace-nowrap cursor-pointer ${
+              className={`text-sm px-3.5 py-1.5 rounded-lg whitespace-nowrap cursor-pointer transition-all duration-200 ${
                 activeTab === tab.id
-                  ? 'bg-white text-[#173F35] font-semibold shadow-[0_1px_4px_rgba(23,63,53,0.09)]'
-                  : 'text-[#66706A] hover:text-[#202522] hover:bg-white/55'
+                  ? 'bg-surface text-primary font-semibold shadow-xs'
+                  : 'text-muted-foreground font-medium hover:text-foreground hover:bg-surface/60'
               }`}
             >
               {tab.label}
@@ -352,12 +353,12 @@ export function CodeReaderPage() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setShowDatePicker((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium text-[#173F35] hover:bg-white/80 whitespace-nowrap cursor-pointer"
+              className="g-btn-tonal inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium whitespace-nowrap cursor-pointer"
             >
               <Calendar className="w-4 h-4" aria-hidden="true" />
               <span>Consulter à une date donnée</span>
@@ -372,13 +373,13 @@ export function CodeReaderPage() {
                   type="date"
                   value={consultDate}
                   onChange={(e) => handleDateChange(e.target.value)}
-                  className="bg-white border border-[#DDE3DE] rounded-xl px-2.5 py-1 text-xs tabular-nums text-[#202522]"
+                  className="bg-surface border border-border rounded-lg px-2.5 py-1 text-xs tabular-nums text-foreground"
                 />
                 {consultDate && (
                   <button
                     type="button"
                     onClick={() => handleDateChange('')}
-                    className="px-2 py-1 rounded-lg text-xs text-[#66706A] hover:text-[#173F35] hover:bg-white/80 cursor-pointer"
+                    className="px-2.5 py-1 rounded-md text-xs font-medium text-primary hover:bg-primary-subtle cursor-pointer"
                   >
                     Aujourd’hui
                   </button>
@@ -391,7 +392,7 @@ export function CodeReaderPage() {
             type="button"
             onClick={() => setRightPanelOpen((v) => !v)}
             aria-label={rightPanelOpen ? 'Replier le panneau d’informations' : 'Afficher le panneau d’informations'}
-            className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs text-[#66706A] hover:text-[#173F35] hover:bg-white/80 cursor-pointer whitespace-nowrap"
+            className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-surface/70 cursor-pointer whitespace-nowrap"
           >
             {rightPanelOpen ? (
               <>
@@ -414,7 +415,7 @@ export function CodeReaderPage() {
           type="button"
           onClick={() => setMobileTocOpen((v) => !v)}
           aria-expanded={mobileTocOpen}
-          className="w-full flex items-center justify-between px-4 py-3 bg-[#F8F7F2] border border-[#E3E7E2] rounded-xl soft-surface text-sm font-medium text-[#173F35] cursor-pointer"
+          className="g-btn-tonal w-full flex items-center justify-between px-4 py-3 text-sm font-medium cursor-pointer"
         >
           <span className="inline-flex items-center gap-2">
             <ListTree className="w-4 h-4" aria-hidden="true" />
@@ -426,22 +427,22 @@ export function CodeReaderPage() {
       </div>
 
       {/* 3-Zone Documentary Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Zone 1: Left Hierarchical TOC */}
         <aside className="hidden lg:block lg:col-span-3 sticky top-32 no-print">
           {renderTocContent()}
         </aside>
 
-        {/* Zone 2: Center Legal Reading / Versions / Comparison / Sources */}
+        {/* Zone 2: Center Legal Reading Sheet */}
         <section
-          className={rightPanelOpen ? 'lg:col-span-6' : 'lg:col-span-9'}
+          className={`${rightPanelOpen ? 'lg:col-span-6' : 'lg:col-span-9'} bg-surface px-1 sm:px-3`}
           aria-live="polite"
         >
           <div key={`${currentArticle.id}-${activeTab}-${consultDate}`} className="panel-fade-enter">
           {activeTab === 'texte' && (
             <div>
               {consultDate && (
-                <div className="mb-4 px-4 py-2.5 bg-[#F8F7F2] border border-[#B67D42]/40 rounded-xl text-xs text-[#202522] flex flex-wrap items-center justify-between gap-2">
+                <div className="mb-4 px-4 py-2.5 bg-primary-subtle rounded-lg text-xs text-foreground flex flex-wrap items-center justify-between gap-2">
                   <span>
                     Consultation historique à la date du <strong>{formatFrenchDate(consultDate)}</strong>
                     {displayedVersion ? ` — ${displayedVersion.versionLabel}` : ' — Aucune version enregistrée à cette date.'}
@@ -449,28 +450,28 @@ export function CodeReaderPage() {
                   <button
                     type="button"
                     onClick={() => handleDateChange('')}
-                    className="text-[#173F35] font-semibold hover:underline cursor-pointer"
+                    className="text-primary font-semibold hover:underline cursor-pointer"
                   >
                     Revenir à la version actuelle
                   </button>
                 </div>
               )}
 
-              <p className="text-xs text-[#66706A]">{currentArticle.hierarchyPath.join(' / ')}</p>
+              <p className="text-xs font-medium text-muted-foreground">{currentArticle.hierarchyPath.join(' / ')}</p>
 
-              <h2 className="font-serif text-3xl font-medium text-[#202522] mt-1">
+              <h2 className="font-serif text-3xl font-bold text-foreground mt-1.5">
                 {currentArticle.number}
               </h2>
               {currentArticle.title && (
-                <p className="text-base font-medium text-[#315B4C] mt-1">{currentArticle.title}</p>
+                <p className="text-base font-semibold text-foreground mt-1">{currentArticle.title}</p>
               )}
 
-              <div className="mt-2 pb-4 border-b border-[#DDE1DC] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#66706A]">
+              <div className="mt-2.5 pb-4 border-b border-border-subtle flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
                 <span>
                   {displayedVersion ? displayedVersion.versionLabel : 'Version indisponible à la date demandée'}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className="font-mono text-[11px] text-[#202522]">{currentArticle.sourceReference}</span>
+                <span className="font-mono text-[11px] font-medium text-primary">{currentArticle.sourceReference}</span>
               </div>
 
               {/* Strictly Normative Legal Text Block */}
@@ -481,32 +482,32 @@ export function CodeReaderPage() {
                   ))}
                 </div>
               ) : (
-                <div className="py-8 text-sm text-[#66706A] bg-[#F8F7F2] border border-[#DDE1DC] rounded-sm p-5 my-4">
+                <div className="py-8 text-sm text-muted-foreground g-card p-5 my-4">
                   Aucune version de cet article n’était applicable à la date sélectionnée ({formatFrenchDate(consultDate)}). Vous pouvez revenir à la version en vigueur ou consulter l’onglet « Versions ».
                 </div>
               )}
 
-              <div className="pt-3 pb-5 border-t border-[#DDE1DC] text-xs text-[#66706A] flex flex-wrap items-center justify-between gap-2">
+              <div className="pt-3 pb-5 border-t border-border text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
                 <span>Zone réservée au texte juridique normatif · <ConsolidationNotice type={displayedVersion?.consolidationType || code.consolidationType} /></span>
                 <span className="font-mono text-[11px]">URL permanente : /codes/{code.slug}/articles/{currentArticle.id}</span>
               </div>
 
               {/* Strictly Separated Editorial Commentary */}
               {currentArticle.editorialCommentary && (
-                <div className="mt-4 bg-[#F8F7F2] border border-[#DDE1DC] rounded-sm p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#DDE1DC]">
-                    <h3 className="font-sans text-xs font-semibold uppercase tracking-wider text-[#173F35]">
+                <div className="mt-4 g-card p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border">
+                    <h3 className="font-sans text-xs font-semibold uppercase tracking-wider text-foreground">
                       Note éditoriale Socialeg (distincte du texte officiel)
                     </h3>
-                    <span className="text-[11px] text-[#66706A]">
+                    <span className="text-[11px] text-muted-foreground">
                       Mise à jour : {formatFrenchDate(currentArticle.editorialCommentary.updatedAt)}
                     </span>
                   </div>
-                  <p className="text-sm text-[#202522] leading-relaxed mt-3">
+                  <p className="text-sm text-foreground leading-relaxed mt-3">
                     {currentArticle.editorialCommentary.summary}
                   </p>
                   {currentArticle.editorialCommentary.keyPoints.length > 0 && (
-                    <ul className="mt-3 space-y-1.5 text-sm text-[#202522] list-disc pl-5">
+                    <ul className="mt-3 space-y-1.5 text-sm text-foreground list-disc pl-5">
                       {currentArticle.editorialCommentary.keyPoints.map((pt, i) => (
                         <li key={i}>{pt}</li>
                       ))}
@@ -517,22 +518,22 @@ export function CodeReaderPage() {
 
               {/* Cross-references */}
               {(currentArticle.relatedArticleIds.length > 0 || currentArticle.relatedTopicSlugs.length > 0) && (
-                <div className="mt-6 pt-5 border-t border-[#DDE1DC] grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div className="mt-6 pt-5 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                   {currentArticle.relatedArticleIds.length > 0 && (
                     <div>
-                      <h3 className="font-sans text-xs font-semibold uppercase tracking-wider text-[#66706A] mb-2">
+                      <h3 className="font-sans text-xs font-semibold uppercase tracking-wider text-foreground mb-2">
                         Articles associés
                       </h3>
                       <ul className="space-y-1.5">
                         {currentArticle.relatedArticleIds.map((relId) => {
-                          const targetCode = LEGAL_CODES.find((c) => c.articles.some((a) => a.id === relId));
+                          const targetCode = codes.find((c) => c.articles.some((a) => a.id === relId));
                           const targetArt = targetCode?.articles.find((a) => a.id === relId);
                           if (!targetCode || !targetArt) return null;
                           return (
                             <li key={relId}>
                               <Link
                                 to={`/codes/${targetCode.slug}/articles/${targetArt.id}`}
-                                className="text-[#173F35] hover:underline"
+                                className="text-primary hover:underline"
                               >
                                 {targetCode.title}, {targetArt.number} — {targetArt.title}
                               </Link>
@@ -545,13 +546,13 @@ export function CodeReaderPage() {
 
                   {currentArticle.relatedTopicSlugs.length > 0 && (
                     <div>
-                      <h3 className="font-sans text-xs font-semibold uppercase tracking-wider text-[#66706A] mb-2">
+                      <h3 className="font-sans text-xs font-semibold uppercase tracking-wider text-foreground mb-2">
                         Dossiers thématiques liés
                       </h3>
                       <ul className="space-y-1.5">
                         {currentArticle.relatedTopicSlugs.map((tSlug) => (
                           <li key={tSlug}>
-                            <Link to={`/thematiques/${tSlug}`} className="text-[#173F35] hover:underline">
+                            <Link to={`/thematiques/${tSlug}`} className="text-primary hover:underline">
                               Consulter le dossier thématique →
                             </Link>
                           </li>
@@ -563,9 +564,9 @@ export function CodeReaderPage() {
               )}
 
               {/* Personal Annotation Block */}
-              <div className="mt-6 pt-5 border-t border-[#DDE1DC] no-print">
-                <label htmlFor="personal-article-note" className="flex items-center gap-1.5 text-xs font-semibold text-[#202522] mb-2">
-                  <StickyNote className="w-3.5 h-3.5 text-[#173F35]" aria-hidden="true" />
+              <div className="mt-6 pt-5 border-t border-border no-print">
+                <label htmlFor="personal-article-note" className="flex items-center gap-1.5 text-xs font-semibold text-foreground mb-2">
+                  <StickyNote className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                   <span>Note personnelle sur {currentArticle.number} (enregistrée dans votre espace)</span>
                 </label>
                 <textarea
@@ -574,10 +575,10 @@ export function CodeReaderPage() {
                   value={noteDraft}
                   onChange={(e) => setNoteDraft(e.target.value)}
                   placeholder="Ajoutez un rappel de dossier, une question RH ou une référence interne…"
-                  className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm text-[#202522] bg-white"
+                  className="w-full border border-border rounded-md px-3 py-2 text-sm text-foreground bg-white"
                 />
                 <div className="mt-2 flex items-center justify-between">
-                  <span className="text-xs text-[#315B4C]">{noteSavedToast ? 'Note enregistrée.' : ''}</span>
+                  <span className="text-xs text-primary font-medium">{noteSavedToast ? 'Note enregistrée.' : ''}</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -585,7 +586,7 @@ export function CodeReaderPage() {
                       setNoteSavedToast(true);
                       window.setTimeout(() => setNoteSavedToast(false), 2000);
                     }}
-                    className="px-3 py-1.5 text-xs font-medium border border-[#DDE1DC] rounded-sm text-[#202522] hover:border-[#173F35] hover:text-[#173F35] cursor-pointer"
+                    className="px-3.5 py-1.5 text-xs font-medium bg-primary-subtle rounded-md text-primary hover:bg-primary-subtle-hover hover:text-primary cursor-pointer"
                   >
                     Enregistrer la note
                   </button>
@@ -593,27 +594,27 @@ export function CodeReaderPage() {
               </div>
 
               {/* Previous / Next Article Navigation */}
-              <div className="mt-8 pt-5 border-t border-[#E3E7E2] flex items-center justify-between gap-4 text-sm no-print">
+              <div className="mt-8 pt-5 border-t border-border flex items-center justify-between gap-4 text-sm no-print">
                 {prevArticle ? (
                   <Link
                     to={`/codes/${code.slug}/articles/${prevArticle.id}`}
-                    className="px-3 py-2 -ml-3 rounded-xl text-[#173F35] font-medium hover:bg-[#F8F7F2] hover:no-underline soft-link-press"
+                    className="px-3 py-2 -ml-3 rounded-md text-primary font-medium hover:bg-primary-subtle-hover hover:text-primary hover:no-underline"
                   >
                     ← {prevArticle.number}
                   </Link>
                 ) : (
-                  <span className="text-[#66706A]">Début du code</span>
+                  <span className="text-muted-foreground">Début du code</span>
                 )}
 
                 {nextArticle ? (
                   <Link
                     to={`/codes/${code.slug}/articles/${nextArticle.id}`}
-                    className="px-3 py-2 -mr-3 rounded-xl text-[#173F35] font-medium hover:bg-[#F8F7F2] hover:no-underline text-right soft-link-press"
+                    className="px-3 py-2 -mr-3 rounded-md text-primary font-medium hover:bg-primary-subtle-hover hover:text-primary hover:no-underline text-right"
                   >
                     {nextArticle.number} →
                   </Link>
                 ) : (
-                  <span className="text-[#66706A]">Fin des articles indexés</span>
+                  <span className="text-muted-foreground">Fin des articles indexés</span>
                 )}
               </div>
             </div>
@@ -622,27 +623,27 @@ export function CodeReaderPage() {
           {activeTab === 'versions' && (
             <div className="space-y-6">
               <div>
-                <h2 className="font-serif text-2xl font-medium text-[#202522]">
+                <h2 className="font-serif text-2xl font-medium text-foreground">
                   Historique des versions — {currentArticle.number}
                 </h2>
-                <p className="text-sm text-[#66706A] mt-1">
+                <p className="text-sm text-muted-foreground mt-1">
                   Les versions historiques ne sont jamais écrasées. Chaque version comporte ses dates d’application, le texte modificatif et son statut de consolidation.
                 </p>
               </div>
 
-              <ol className="divide-y divide-[#DDE1DC] border-t border-b border-[#DDE1DC]">
+              <ol className="divide-y divide-border border-t border-b border-border">
                 {currentArticle.versions.map((ver) => (
                   <li key={ver.id} className="py-5 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-sans text-base font-semibold text-[#173F35]">{ver.versionLabel}</h3>
+                      <h3 className="font-sans text-base font-semibold text-foreground">{ver.versionLabel}</h3>
                       <LegalStatusText status={ver.status} />
                     </div>
-                    <div className="text-xs text-[#66706A] tabular-nums space-y-1">
+                    <div className="text-xs text-muted-foreground tabular-nums space-y-1">
                       <p>
                         Période d’application : <strong>{formatFrenchDate(ver.validFrom)}</strong>
                         {ver.validTo ? ` au ${formatFrenchDate(ver.validTo)}` : ' — en cours'}
                       </p>
-                      <p>Texte modificatif : <span className="text-[#202522]">{ver.modifyingTextRef}</span></p>
+                      <p>Texte modificatif : <span className="text-foreground">{ver.modifyingTextRef}</span></p>
                       <p>Source justificative : {ver.sourceJustification}</p>
                       <p>
                         Validation : {ver.validatedBy} ({formatFrenchDate(ver.validatedAt)}) ·{' '}
@@ -657,7 +658,7 @@ export function CodeReaderPage() {
                           handleDateChange(ver.validFrom);
                           handleTabChange('texte');
                         }}
-                        className="text-xs font-semibold text-[#173F35] hover:underline cursor-pointer"
+                        className="inline-flex items-center px-3 py-1.5 rounded-md text-xs font-semibold bg-primary-subtle text-primary hover:bg-primary-subtle-hover hover:text-primary cursor-pointer"
                       >
                         Consulter cet article dans cette version →
                       </button>
@@ -667,18 +668,18 @@ export function CodeReaderPage() {
               </ol>
 
               <div>
-                <h3 className="font-serif text-xl font-medium text-[#202522] mb-3">
+                <h3 className="font-serif text-xl font-medium text-foreground mb-3">
                   Chronologie législative du {code.title}
                 </h3>
-                <ol className="divide-y divide-[#DDE1DC] border-t border-[#DDE1DC]">
+                <ol className="divide-y divide-border border-t border-border">
                   {code.timelineDates.map((ev) => (
                     <li key={ev.date + ev.label} className="py-3 grid grid-cols-1 sm:grid-cols-12 gap-2 text-sm">
-                      <span className="sm:col-span-3 font-mono text-xs text-[#173F35] tabular-nums pt-0.5">
+                      <span className="sm:col-span-3 font-mono text-xs text-primary tabular-nums pt-0.5">
                         {formatFrenchDate(ev.date)}
                       </span>
                       <div className="sm:col-span-9">
-                        <p className="font-semibold text-[#202522]">{ev.label}</p>
-                        <p className="text-xs text-[#66706A] mt-0.5">{ev.description}</p>
+                        <p className="font-semibold text-foreground">{ev.label}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{ev.description}</p>
                       </div>
                     </li>
                   ))}
@@ -690,23 +691,23 @@ export function CodeReaderPage() {
           {activeTab === 'comparer' && (
             <div className="space-y-5">
               <div>
-                <h2 className="font-serif text-2xl font-medium text-[#202522]">
+                <h2 className="font-serif text-2xl font-medium text-foreground">
                   Comparaison côte à côte des versions
                 </h2>
-                <p className="text-sm text-[#66706A] mt-1">
+                <p className="text-sm text-muted-foreground mt-1">
                   Visualisez les ajouts et suppressions entre une rédaction historique et la rédaction en vigueur.
                 </p>
               </div>
 
               {multiVersionArticles.length === 0 || !compareTarget ? (
-                <p className="text-sm text-[#66706A] bg-[#F8F7F2] border border-[#DDE1DC] p-4 rounded-sm">
+                <p className="text-sm text-muted-foreground bg-surface-secondary p-4 rounded-lg">
                   Cet article ne comporte qu’une seule version enregistrée dans le corpus consolidé.
                 </p>
               ) : (
                 <>
-                  <div className="bg-[#F8F7F2] border border-[#DDE1DC] rounded-sm p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="g-card p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label htmlFor="compare-art-select" className="block text-xs font-semibold text-[#202522] mb-1">
+                      <label htmlFor="compare-art-select" className="block text-xs font-semibold text-foreground mb-1">
                         Article comparé
                       </label>
                       <select
@@ -716,7 +717,7 @@ export function CodeReaderPage() {
                           setCompareArticleId(e.target.value);
                           navigate(`/codes/${code.slug}/articles/${e.target.value}?vue=comparer`);
                         }}
-                        className="w-full bg-white border border-[#DDE1DC] rounded-sm px-2.5 py-1.5 text-xs"
+                        className="w-full bg-white border border-border rounded-md px-2.5 py-1.5 text-xs"
                       >
                         {multiVersionArticles.map((a) => (
                           <option key={a.id} value={a.id}>
@@ -727,14 +728,14 @@ export function CodeReaderPage() {
                     </div>
 
                     <div>
-                      <label htmlFor="compare-left-ver" className="block text-xs font-semibold text-[#202522] mb-1">
+                      <label htmlFor="compare-left-ver" className="block text-xs font-semibold text-foreground mb-1">
                         Version de référence (ancienne)
                       </label>
                       <select
                         id="compare-left-ver"
                         value={leftVersionId}
                         onChange={(e) => setLeftVersionId(e.target.value)}
-                        className="w-full bg-white border border-[#DDE1DC] rounded-sm px-2.5 py-1.5 text-xs"
+                        className="w-full bg-white border border-border rounded-md px-2.5 py-1.5 text-xs"
                       >
                         {compareTarget.versions.map((v) => (
                           <option key={v.id} value={v.id}>
@@ -745,14 +746,14 @@ export function CodeReaderPage() {
                     </div>
 
                     <div>
-                      <label htmlFor="compare-right-ver" className="block text-xs font-semibold text-[#202522] mb-1">
+                      <label htmlFor="compare-right-ver" className="block text-xs font-semibold text-foreground mb-1">
                         Version comparée (récente)
                       </label>
                       <select
                         id="compare-right-ver"
                         value={rightVersionId}
                         onChange={(e) => setRightVersionId(e.target.value)}
-                        className="w-full bg-white border border-[#DDE1DC] rounded-sm px-2.5 py-1.5 text-xs"
+                        className="w-full bg-white border border-border rounded-md px-2.5 py-1.5 text-xs"
                       >
                         {compareTarget.versions.map((v) => (
                           <option key={v.id} value={v.id}>
@@ -773,18 +774,18 @@ export function CodeReaderPage() {
 
                     return (
                       <div className="space-y-4">
-                        <div className="flex flex-wrap items-center gap-4 text-xs text-[#66706A]">
+                        <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-1.5">
-                            <span className="px-1.5 py-0.5 bg-[#DCE5E0] text-[#173F35] font-medium">Passage ajouté</span>
+                            <span className="px-1.5 py-0.5 bg-status-success-subtle text-status-success font-medium">Passage ajouté</span>
                           </span>
                           <span className="inline-flex items-center gap-1.5">
-                            <span className="px-1.5 py-0.5 bg-[#8B2E2E]/10 text-[#8B2E2E] line-through">Passage supprimé</span>
+                            <span className="px-1.5 py-0.5 bg-status-danger-subtle text-status-danger line-through">Passage supprimé</span>
                           </span>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <div className="border border-[#DDE1DC] rounded-sm p-4 bg-[#F8F7F2]/50">
-                            <h3 className="text-xs font-semibold text-[#66706A] pb-2 border-b border-[#DDE1DC]">
+                          <div className="rounded-lg p-4 bg-surface-secondary">
+                            <h3 className="text-xs font-semibold text-muted-foreground pb-2 border-b border-border">
                               {leftVer.versionLabel} ({formatFrenchDate(leftVer.validFrom)})
                             </h3>
                             <div className="legal-prose text-sm mt-3">
@@ -794,8 +795,8 @@ export function CodeReaderPage() {
                             </div>
                           </div>
 
-                          <div className="border border-[#DDE1DC] rounded-sm p-4 bg-white">
-                            <h3 className="text-xs font-semibold text-[#173F35] pb-2 border-b border-[#DDE1DC]">
+                          <div className="rounded-lg p-4 bg-surface-secondary">
+                            <h3 className="text-xs font-semibold text-foreground pb-2 border-b border-border">
                               {rightVer.versionLabel} ({formatFrenchDate(rightVer.validFrom)})
                             </h3>
                             <div className="legal-prose text-sm mt-3">
@@ -806,8 +807,8 @@ export function CodeReaderPage() {
                           </div>
                         </div>
 
-                        <div className="border border-[#DDE1DC] rounded-sm p-5 bg-white">
-                          <h3 className="font-sans text-xs font-semibold uppercase tracking-wider text-[#173F35] pb-2 border-b border-[#DDE1DC]">
+                        <div className="rounded-lg p-5 bg-surface-secondary">
+                          <h3 className="font-sans text-xs font-semibold uppercase tracking-wider text-foreground pb-2 border-b border-border">
                             Synthèse différentielle annotée
                           </h3>
                           <p className="legal-prose text-[15px] mt-3">
@@ -816,7 +817,7 @@ export function CodeReaderPage() {
                                 return (
                                   <ins
                                     key={i}
-                                    className="no-underline bg-[#DCE5E0] text-[#173F35] px-1 rounded-[2px] mx-0.5"
+                                    className="no-underline bg-status-success-subtle text-status-success px-1 rounded-[2px] mx-0.5"
                                   >
                                     {seg.text}
                                   </ins>
@@ -826,7 +827,7 @@ export function CodeReaderPage() {
                                 return (
                                   <del
                                     key={i}
-                                    className="bg-[#8B2E2E]/10 text-[#8B2E2E] px-1 rounded-[2px] mx-0.5"
+                                    className="bg-status-danger-subtle text-status-danger px-1 rounded-[2px] mx-0.5"
                                   >
                                     {seg.text}
                                   </del>
@@ -847,75 +848,75 @@ export function CodeReaderPage() {
           {activeTab === 'sources' && (
             <div className="space-y-6">
               <div>
-                <h2 className="font-serif text-2xl font-medium text-[#202522]">
+                <h2 className="font-serif text-2xl font-medium text-foreground">
                   Sources officielles et traçabilité — {code.title}
                 </h2>
-                <p className="text-sm text-[#66706A] mt-1">{code.officialTitle}</p>
+                <p className="text-sm text-muted-foreground mt-1">{code.officialTitle}</p>
               </div>
 
-              <dl className="divide-y divide-[#DDE1DC] border-t border-b border-[#DDE1DC] text-sm">
+              <dl className="divide-y divide-border border-t border-b border-border text-sm">
                 <div className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <dt className="text-[#66706A]">Nature et référence</dt>
-                  <dd className="sm:col-span-2 font-medium text-[#202522]">{code.reference}</dd>
+                  <dt className="text-muted-foreground">Nature et référence</dt>
+                  <dd className="sm:col-span-2 font-medium text-foreground">{code.reference}</dd>
                 </div>
                 <div className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <dt className="text-[#66706A]">Date d’adoption</dt>
+                  <dt className="text-muted-foreground">Date d’adoption</dt>
                   <dd className="sm:col-span-2 tabular-nums">{formatFrenchDate(code.adoptionDate)}</dd>
                 </div>
                 <div className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <dt className="text-[#66706A]">Date de promulgation</dt>
+                  <dt className="text-muted-foreground">Date de promulgation</dt>
                   <dd className="sm:col-span-2 tabular-nums">{formatFrenchDate(code.promulgationDate)}</dd>
                 </div>
                 <div className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <dt className="text-[#66706A]">Date de publication (JORCI)</dt>
+                  <dt className="text-muted-foreground">Date de publication (JORCI)</dt>
                   <dd className="sm:col-span-2 tabular-nums">{formatFrenchDate(code.publicationDate)}</dd>
                 </div>
                 <div className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <dt className="text-[#66706A]">Date d’entrée en vigueur</dt>
+                  <dt className="text-muted-foreground">Date d’entrée en vigueur</dt>
                   <dd className="sm:col-span-2 tabular-nums">{formatFrenchDate(code.effectiveDate)}</dd>
                 </div>
                 <div className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <dt className="text-[#66706A]">Autorité émettrice</dt>
+                  <dt className="text-muted-foreground">Autorité émettrice</dt>
                   <dd className="sm:col-span-2">{code.issuingAuthority}</dd>
                 </div>
                 <div className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <dt className="text-[#66706A]">Source officielle</dt>
+                  <dt className="text-muted-foreground">Source officielle</dt>
                   <dd className="sm:col-span-2">
                     {code.officialSource} — {code.sourceReference}
                   </dd>
                 </div>
                 <div className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <dt className="text-[#66706A]">Statut de consolidation</dt>
+                  <dt className="text-muted-foreground">Statut de consolidation</dt>
                   <dd className="sm:col-span-2">
                     <ConsolidationNotice type={code.consolidationType} />
                   </dd>
                 </div>
                 <div className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <dt className="text-[#66706A]">Fichier PDF officiel</dt>
-                  <dd className="sm:col-span-2 text-[#66706A]">{code.pdfNotice}</dd>
+                  <dt className="text-muted-foreground">Fichier PDF officiel</dt>
+                  <dd className="sm:col-span-2 text-muted-foreground">{code.pdfNotice}</dd>
                 </div>
               </dl>
 
               <div>
-                <h3 className="font-serif text-xl font-medium text-[#202522] mb-3">
+                <h3 className="font-serif text-xl font-medium text-foreground mb-3">
                   Textes modificatifs et d’application recensés
                 </h3>
-                <ul className="divide-y divide-[#DDE1DC] border-t border-[#DDE1DC] text-sm">
+                <ul className="divide-y divide-border border-t border-border text-sm">
                   {code.modifyingTexts.map((m) => (
                     <li key={m.reference} className="py-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         {m.slug ? (
-                          <Link to={`/textes/${m.slug}`} className="font-semibold text-[#173F35] hover:underline">
+                          <Link to={`/textes/${m.slug}`} className="font-semibold text-primary hover:underline">
                             {m.reference} — {m.title}
                           </Link>
                         ) : (
-                          <span className="font-semibold text-[#202522]">
+                          <span className="font-semibold text-foreground">
                             {m.reference} — {m.title}
                           </span>
                         )}
-                        <span className="text-xs text-[#66706A] tabular-nums">{formatFrenchDate(m.date)}</span>
+                        <span className="text-xs text-muted-foreground tabular-nums">{formatFrenchDate(m.date)}</span>
                       </div>
-                      <p className="text-xs text-[#66706A] mt-1">{m.impact}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{m.impact}</p>
                     </li>
                   ))}
                 </ul>
@@ -927,39 +928,39 @@ export function CodeReaderPage() {
 
         {/* Zone 3: Right Metadata & Documentary Tools Panel */}
         {rightPanelOpen && (
-          <aside className="lg:col-span-3 lg:border-l lg:border-[#E3E7E2] lg:pl-6 space-y-6 sticky top-32 no-print panel-fade-enter">
+          <aside className="lg:col-span-3 g-card p-5 space-y-6 sticky top-32 no-print panel-fade-enter">
             <div>
-              <h2 className="font-sans text-sm font-semibold text-[#202522] pb-2 border-b border-[#E3E7E2]">
+              <h2 className="font-sans text-sm font-semibold text-foreground pb-2.5 border-b border-border-subtle">
                 Informations
               </h2>
 
               <dl className="mt-3 space-y-3.5 text-sm">
                 <div>
-                  <dt className="text-xs text-[#66706A]">Statut juridique</dt>
+                  <dt className="text-xs text-muted-foreground">Statut juridique</dt>
                   <dd className="mt-0.5">
                     <LegalStatusText status={displayedVersion?.status || currentArticle.status} />
                   </dd>
                 </div>
 
                 <div>
-                  <dt className="text-xs text-[#66706A]">Date d’application</dt>
-                  <dd className="mt-0.5 text-sm font-medium text-[#202522] tabular-nums">
+                  <dt className="text-xs text-muted-foreground">Date d’application</dt>
+                  <dd className="mt-0.5 text-sm font-medium text-foreground tabular-nums">
                     {formatFrenchDate(displayedVersion?.validFrom || currentArticle.effectiveDate)}
                   </dd>
                 </div>
 
                 <div>
-                  <dt className="text-xs text-[#66706A]">Source officielle</dt>
-                  <dd className="mt-0.5 text-sm text-[#202522]">{currentArticle.officialSource}</dd>
+                  <dt className="text-xs text-muted-foreground">Source officielle</dt>
+                  <dd className="mt-0.5 text-sm text-foreground">{currentArticle.officialSource}</dd>
                 </div>
 
                 <div>
-                  <dt className="text-xs text-[#66706A]">Textes modificatifs</dt>
-                  <dd className="mt-0.5 text-xs text-[#202522]">
+                  <dt className="text-xs text-muted-foreground">Textes modificatifs</dt>
+                  <dd className="mt-0.5 text-xs text-foreground">
                     {displayedVersion?.modifyingTextSlug ? (
                       <Link
                         to={`/textes/${displayedVersion.modifyingTextSlug}`}
-                        className="text-[#173F35] hover:underline"
+                        className="text-primary hover:underline"
                       >
                         {displayedVersion.modifyingTextRef}
                       </Link>
@@ -970,15 +971,15 @@ export function CodeReaderPage() {
                 </div>
 
                 <div>
-                  <dt className="text-xs text-[#66706A]">Dernière vérification</dt>
-                  <dd className="mt-0.5 text-xs text-[#202522] tabular-nums">
+                  <dt className="text-xs text-muted-foreground">Dernière vérification</dt>
+                  <dd className="mt-0.5 text-xs text-foreground tabular-nums">
                     {formatFrenchDate(currentArticle.lastVerifiedAt)}
                   </dd>
                 </div>
               </dl>
             </div>
 
-            <div className="pt-4 border-t border-[#E3E7E2] flex flex-col gap-1">
+            <div className="pt-4 border-t border-border-subtle flex flex-col gap-1">
               <CopyCitationButton citation={citationText} />
 
               <button
@@ -992,10 +993,10 @@ export function CodeReaderPage() {
                     type: 'CODE',
                   })
                 }
-                className="inline-flex items-center gap-2 px-2.5 py-1.5 -mx-2.5 rounded-lg text-sm text-[#173F35] hover:bg-[#F8F7F2] hover:no-underline soft-link-press cursor-pointer text-left"
+                className="g-row inline-flex items-center gap-2 px-3 py-2 -mx-3 text-sm text-primary hover:text-primary hover:no-underline cursor-pointer text-left"
               >
                 <Bookmark
-                  className={`w-4 h-4 shrink-0 ${bookmarked ? 'fill-[#173F35]' : ''}`}
+                  className={`w-4 h-4 shrink-0 ${bookmarked ? 'fill-primary' : ''}`}
                   aria-hidden="true"
                 />
                 <span>{bookmarked ? 'Retirer des favoris' : 'Ajouter aux favoris'}</span>
@@ -1004,7 +1005,7 @@ export function CodeReaderPage() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 px-2.5 py-1.5 -mx-2.5 rounded-lg text-sm text-[#173F35] hover:bg-[#F8F7F2] hover:no-underline soft-link-press cursor-pointer text-left"
+                className="g-row inline-flex items-center gap-2 px-3 py-2 -mx-3 text-sm text-primary hover:text-primary hover:no-underline cursor-pointer text-left"
               >
                 <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Imprimer</span>
@@ -1013,7 +1014,7 @@ export function CodeReaderPage() {
               <button
                 type="button"
                 onClick={handleExportTxt}
-                className="inline-flex items-center gap-2 px-2.5 py-1.5 -mx-2.5 rounded-lg text-sm text-[#173F35] hover:bg-[#F8F7F2] hover:no-underline soft-link-press cursor-pointer text-left"
+                className="g-row inline-flex items-center gap-2 px-3 py-2 -mx-3 text-sm text-primary hover:text-primary hover:no-underline cursor-pointer text-left"
               >
                 <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Exporter la fiche (TXT)</span>
@@ -1022,7 +1023,7 @@ export function CodeReaderPage() {
               <button
                 type="button"
                 onClick={() => setErrorModalOpen(true)}
-                className="inline-flex items-center gap-2 px-2.5 py-1.5 -mx-2.5 rounded-lg text-sm text-[#66706A] hover:text-[#8B2E2E] hover:bg-[#8B2E2E]/[0.06] hover:no-underline soft-link-press cursor-pointer text-left"
+                className="g-row inline-flex items-center gap-2 px-3 py-2 -mx-3 text-sm text-muted-foreground hover:text-foreground hover:no-underline cursor-pointer text-left"
               >
                 <Flag className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Signaler une erreur</span>

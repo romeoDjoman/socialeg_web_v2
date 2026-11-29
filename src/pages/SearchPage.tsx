@@ -1,9 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Bookmark, RotateCcw, Search } from 'lucide-react';
-import { LEGAL_CODES } from '../data/codesData';
-import { COLLECTIVE_AGREEMENTS, COURT_DECISIONS, INTERNATIONAL_INSTRUMENTS } from '../data/collectiveAndIntlData';
-import { NEWS_ARTICLES, PRACTICAL_RESOURCES, TOPIC_DOSSIERS } from '../data/topicsAndResourcesData';
 import { extractQueryTokens, normalizeText, searchLegalCorpus } from '../lib/searchEngine';
 import { formatFrenchDate } from '../lib/versionDiff';
 import { useApp } from '../context/AppContext';
@@ -23,7 +20,7 @@ function HighlightedText({ text, query }: { text: string; query: string }) {
         const normChunk = normalizeText(chunk);
         const matched = normChunk.length >= 2 && terms.some((t) => normChunk.includes(t));
         return matched ? (
-          <mark key={idx} className="bg-[#DCE5E0] text-[#173F35] px-0.5 rounded-[2px] font-medium">
+          <mark key={idx} className="bg-primary-subtle text-primary px-0.5 rounded-[2px] font-medium">
             {chunk}
           </mark>
         ) : (
@@ -35,7 +32,17 @@ function HighlightedText({ text, query }: { text: string; query: string }) {
 }
 
 export function SearchPage() {
-  const { publishedDocuments, saveSearch } = useApp();
+  const {
+    codes,
+    publishedDocuments,
+    decisions,
+    agreements,
+    instruments,
+    topics,
+    news,
+    resources,
+    saveSearch,
+  } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -108,14 +115,14 @@ export function SearchPage() {
   const results = useMemo(() => {
     return searchLegalCorpus(
       {
-        codes: LEGAL_CODES,
+        codes,
         documents: publishedDocuments,
-        decisions: COURT_DECISIONS,
-        agreements: COLLECTIVE_AGREEMENTS,
-        instruments: INTERNATIONAL_INSTRUMENTS,
-        topics: TOPIC_DOSSIERS,
-        news: NEWS_ARTICLES,
-        resources: PRACTICAL_RESOURCES,
+        decisions,
+        agreements,
+        instruments,
+        topics,
+        news,
+        resources,
       },
       {
         q: searchParams.get('q') || '',
@@ -128,7 +135,7 @@ export function SearchPage() {
         sort: (searchParams.get('sort') as 'relevance' | 'publicationDate' | 'effectiveDate') || 'relevance',
       }
     );
-  }, [publishedDocuments, searchParams]);
+  }, [codes, publishedDocuments, decisions, agreements, instruments, topics, news, resources, searchParams]);
 
   const activeQuery = searchParams.get('q') || '';
 
@@ -149,11 +156,11 @@ export function SearchPage() {
         ]}
       />
 
-      <div className="pb-6 border-b border-[#DDE1DC]">
-        <h1 className="font-serif text-3xl font-medium text-[#173F35]">
+      <div className="pb-6 border-b border-border">
+        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
           {isAdvancedRoute ? 'Recherche documentaire avancée' : 'Moteur de recherche juridique'}
         </h1>
-        <p className="text-sm text-[#66706A] mt-1">
+        <p className="text-sm sm:text-base text-muted-foreground mt-1.5">
           Recherche plein texte, par numéro d’article (ex. Art. 15.4), expression exacte entre guillemets ou référence légale ivoirienne.
         </p>
 
@@ -162,22 +169,25 @@ export function SearchPage() {
             e.preventDefault();
             applyParams();
           }}
-          className="mt-5 flex flex-col sm:flex-row border border-[#DDE1DC] bg-white rounded-sm overflow-hidden"
+          className="g-search-surface mt-6 flex flex-col sm:flex-row sm:items-center rounded-xl overflow-hidden p-1.5"
         >
-          <label htmlFor="search-page-query" className="sr-only">
-            Termes de recherche
-          </label>
-          <input
-            id="search-page-query"
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder='Ex. "licenciement économique", Article 23.5, SMIG, CNPS, C087…'
-            className="flex-1 h-11 px-4 text-sm text-[#202522] bg-white"
-          />
+          <div className="flex-1 flex items-center pl-3">
+            <Search className="w-4 h-4 text-muted-foreground shrink-0 hidden sm:block" aria-hidden="true" />
+            <label htmlFor="search-page-query" className="sr-only">
+              Termes de recherche
+            </label>
+            <input
+              id="search-page-query"
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder='Ex. "licenciement économique", Article 23.5, SMIG, CNPS, C087…'
+              className="flex-1 h-11 px-3 text-sm sm:text-base text-foreground placeholder:text-muted-foreground bg-transparent border-0 focus:shadow-none focus:border-transparent"
+            />
+          </div>
           <button
             type="submit"
-            className="h-11 px-6 bg-[#173F35] text-white text-sm font-semibold hover:bg-[#315B4C] inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+            className="g-btn-primary h-10 px-6 text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
           >
             <Search className="w-4 h-4" aria-hidden="true" />
             <span>Rechercher</span>
@@ -187,13 +197,13 @@ export function SearchPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6">
         {/* Faceted Filters Panel */}
-        <aside className="lg:col-span-3 space-y-5 bg-[#F8F7F2] border border-[#DDE1DC] rounded-sm p-5 self-start">
-          <div className="flex items-center justify-between border-b border-[#DDE1DC] pb-2.5">
-            <h2 className="font-sans text-sm font-semibold text-[#173F35]">Filtres documentaires</h2>
+        <aside className="lg:col-span-3 space-y-5 g-card p-5 self-start">
+          <div className="flex items-center justify-between border-b border-border-subtle pb-2.5">
+            <h2 className="font-sans text-sm font-semibold text-foreground">Filtres documentaires</h2>
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex items-center gap-1 text-xs text-[#66706A] hover:text-[#173F35] cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs text-primary hover:text-foreground cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" aria-hidden="true" />
               <span>Réinitialiser</span>
@@ -201,7 +211,7 @@ export function SearchPage() {
           </div>
 
           <div>
-            <label htmlFor="filter-type" className="block text-xs font-semibold text-[#202522] mb-1">
+            <label htmlFor="filter-type" className="block text-xs font-semibold text-foreground mb-1">
               Type de document
             </label>
             <select
@@ -212,7 +222,7 @@ export function SearchPage() {
                 setType(v);
                 if (!isAdvancedRoute) applyParams({ type: v });
               }}
-              className="w-full border border-[#DDE1DC] bg-white rounded-sm px-2.5 py-2 text-sm"
+              className="w-full border border-border bg-white rounded-md px-2.5 py-2 text-sm"
             >
               <option value="TOUS">Tous les types</option>
               <option value="CODE">Codes et articles</option>
@@ -230,7 +240,7 @@ export function SearchPage() {
           </div>
 
           <div>
-            <label htmlFor="filter-domain" className="block text-xs font-semibold text-[#202522] mb-1">
+            <label htmlFor="filter-domain" className="block text-xs font-semibold text-foreground mb-1">
               Domaine juridique
             </label>
             <select
@@ -241,7 +251,7 @@ export function SearchPage() {
                 setDomain(v);
                 if (!isAdvancedRoute) applyParams({ domain: v });
               }}
-              className="w-full border border-[#DDE1DC] bg-white rounded-sm px-2.5 py-2 text-sm"
+              className="w-full border border-border bg-white rounded-md px-2.5 py-2 text-sm"
             >
               <option value="TOUS">Tous les domaines</option>
               <option value="DROIT_DU_TRAVAIL">Droit du travail</option>
@@ -253,7 +263,7 @@ export function SearchPage() {
           </div>
 
           <div>
-            <label htmlFor="filter-status" className="block text-xs font-semibold text-[#202522] mb-1">
+            <label htmlFor="filter-status" className="block text-xs font-semibold text-foreground mb-1">
               Statut juridique
             </label>
             <select
@@ -264,7 +274,7 @@ export function SearchPage() {
                 setStatus(v);
                 if (!isAdvancedRoute) applyParams({ status: v });
               }}
-              className="w-full border border-[#DDE1DC] bg-white rounded-sm px-2.5 py-2 text-sm"
+              className="w-full border border-border bg-white rounded-md px-2.5 py-2 text-sm"
             >
               <option value="TOUS">Tous les statuts</option>
               <option value="EN_VIGUEUR">En vigueur</option>
@@ -275,7 +285,7 @@ export function SearchPage() {
           </div>
 
           <div>
-            <label htmlFor="filter-authority" className="block text-xs font-semibold text-[#202522] mb-1">
+            <label htmlFor="filter-authority" className="block text-xs font-semibold text-foreground mb-1">
               Autorité émettrice / Source
             </label>
             <input
@@ -284,13 +294,13 @@ export function SearchPage() {
               value={authority}
               onChange={(e) => setAuthority(e.target.value)}
               placeholder="Ex. JORCI, CNPS, OIT, Assemblée…"
-              className="w-full border border-[#DDE1DC] bg-white rounded-sm px-2.5 py-2 text-sm"
+              className="w-full border border-border bg-white rounded-md px-2.5 py-2 text-sm"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor="filter-date-from" className="block text-xs font-semibold text-[#202522] mb-1">
+              <label htmlFor="filter-date-from" className="block text-xs font-semibold text-foreground mb-1">
                 Du
               </label>
               <input
@@ -298,11 +308,11 @@ export function SearchPage() {
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="w-full border border-[#DDE1DC] bg-white rounded-sm px-2 py-1.5 text-xs tabular-nums"
+                className="w-full border border-border bg-white rounded-md px-2 py-1.5 text-xs tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="filter-date-to" className="block text-xs font-semibold text-[#202522] mb-1">
+              <label htmlFor="filter-date-to" className="block text-xs font-semibold text-foreground mb-1">
                 Au
               </label>
               <input
@@ -310,7 +320,7 @@ export function SearchPage() {
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="w-full border border-[#DDE1DC] bg-white rounded-sm px-2 py-1.5 text-xs tabular-nums"
+                className="w-full border border-border bg-white rounded-md px-2 py-1.5 text-xs tabular-nums"
               />
             </div>
           </div>
@@ -318,7 +328,7 @@ export function SearchPage() {
           <button
             type="button"
             onClick={() => applyParams()}
-            className="w-full py-2 px-4 bg-[#173F35] text-white text-sm font-medium rounded-sm hover:bg-[#315B4C] cursor-pointer"
+            className="g-btn-primary w-full py-2.5 px-4 text-sm font-medium cursor-pointer"
           >
             Appliquer les filtres
           </button>
@@ -326,12 +336,12 @@ export function SearchPage() {
 
         {/* Documentary Results List */}
         <div className="lg:col-span-9">
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[#DDE1DC]">
-            <p className="text-sm text-[#202522] tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-border">
+            <p className="text-sm text-foreground tabular-nums">
               <span className="font-semibold">{results.length}</span> résultat{results.length > 1 ? 's' : ''} documentaire{results.length > 1 ? 's' : ''}
               {activeQuery ? (
                 <>
-                  {' '}pour <span className="font-semibold text-[#173F35]">« {activeQuery} »</span>
+                  {' '}pour <span className="font-semibold text-primary">« {activeQuery} »</span>
                 </>
               ) : null}
             </p>
@@ -340,14 +350,14 @@ export function SearchPage() {
               <button
                 type="button"
                 onClick={handleSaveCurrentSearch}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#173F35] hover:underline cursor-pointer whitespace-nowrap"
+                className="g-btn-tonal inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium hover:text-primary cursor-pointer whitespace-nowrap"
               >
                 <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{savedNotice ? 'Recherche enregistrée' : 'Sauvegarder la recherche'}</span>
               </button>
 
               <div className="flex items-center gap-2">
-                <label htmlFor="sort-results" className="text-xs text-[#66706A]">
+                <label htmlFor="sort-results" className="text-xs text-muted-foreground">
                   Trier par :
                 </label>
                 <select
@@ -358,7 +368,7 @@ export function SearchPage() {
                     setSort(nextSort);
                     applyParams({ sort: nextSort });
                   }}
-                  className="border border-[#DDE1DC] rounded-sm px-2.5 py-1.5 text-xs bg-white text-[#202522]"
+                  className="border border-border rounded-lg px-2.5 py-1.5 text-xs bg-white text-foreground"
                 >
                   <option value="relevance">Pertinence</option>
                   <option value="publicationDate">Date de publication</option>
@@ -369,29 +379,29 @@ export function SearchPage() {
           </div>
 
           {results.length === 0 ? (
-            <div className="py-12 border-b border-[#DDE1DC]">
-              <h2 className="font-serif text-xl text-[#202522]">Aucun document ne correspond à vos critères</h2>
-              <p className="text-sm text-[#66706A] mt-2">
+            <div className="g-card mt-5 p-8 text-center">
+              <h2 className="font-serif text-xl text-foreground">Aucun document ne correspond à vos critères</h2>
+              <p className="text-sm text-muted-foreground mt-2 max-w-lg mx-auto">
                 Essayez des termes plus généraux, supprimez les guillemets, vérifiez un numéro d’article (ex. « Article 15.4 ») ou réinitialisez les filtres documentaires.
               </p>
               <button
                 type="button"
                 onClick={resetFilters}
-                className="mt-4 px-4 py-2 text-sm font-medium border border-[#173F35] text-[#173F35] rounded-sm hover:bg-[#173F35] hover:text-white cursor-pointer"
+                className="g-btn-tonal mt-5 px-4 py-2 text-sm font-medium hover:text-primary cursor-pointer"
               >
                 Afficher tout le corpus indexé
               </button>
             </div>
           ) : (
-            <ol className="divide-y divide-[#DDE1DC]">
+            <ol className="space-y-2 mt-3">
               {results.map((item) => (
-                <li key={item.id} className="py-5">
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#66706A] tabular-nums">
-                    <span className="font-semibold text-[#315B4C] uppercase tracking-wide">
+                <li key={item.id} className="g-row p-4 -mx-4">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground tabular-nums">
+                    <span className="font-semibold text-primary uppercase tracking-wide">
                       {CATEGORY_LABELS[item.type]}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono text-[11px] text-[#202522]">{item.reference}</span>
+                    <span className="font-mono text-[11px] text-foreground">{item.reference}</span>
                     <span aria-hidden="true">·</span>
                     <span>{formatFrenchDate(item.date)}</span>
                     <span aria-hidden="true">·</span>
@@ -399,23 +409,23 @@ export function SearchPage() {
                     {item.isExactRefMatch && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="text-[#173F35] font-semibold">Correspondance exacte de référence</span>
+                        <span className="text-primary font-semibold">Correspondance exacte de référence</span>
                       </>
                     )}
                   </div>
 
-                  <h2 className="font-serif text-xl font-medium text-[#202522] mt-1.5 leading-snug">
-                    <Link to={item.path} className="hover:text-[#173F35] hover:underline">
+                  <h2 className="font-serif text-xl font-medium text-foreground mt-1.5 leading-snug">
+                    <Link to={item.path} className="hover:text-primary hover:underline">
                       <HighlightedText text={item.title} query={activeQuery} />
                     </Link>
                   </h2>
 
-                  <p className="text-sm text-[#202522]/85 mt-1.5 leading-relaxed">
+                  <p className="text-sm text-foreground/85 mt-1.5 leading-relaxed">
                     <HighlightedText text={item.excerpt} query={activeQuery} />
                   </p>
 
-                  <div className="mt-2 text-xs text-[#66706A]">
-                    Source : <span className="text-[#202522]">{item.source}</span>
+                  <div className="mt-2 text-xs text-muted-foreground">
+                    Source : <span className="text-foreground">{item.source}</span>
                   </div>
                 </li>
               ))}

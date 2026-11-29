@@ -1,5 +1,5 @@
 import type { EditorialWorkflowStatus, UserRole } from '../types/legal';
-import { normalizeText } from './searchEngine';
+import { normalizeText } from './searchEngine.ts';
 
 export const ALLOWED_WORKFLOW_TRANSITIONS: Record<EditorialWorkflowStatus, EditorialWorkflowStatus[]> = {
   BROUILLON: ['IMPORTE', 'EN_VERIFICATION'],

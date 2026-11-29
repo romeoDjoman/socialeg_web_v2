@@ -7,43 +7,20 @@ import { formatFrenchDate } from '../lib/versionDiff';
 import type { LegalAlertItem, UserProfile } from '../types/legal';
 
 export function AuthPage({ mode }: { mode: 'connexion' | 'inscription' }) {
-  const { signIn } = useApp();
+  const { signInWithGoogle, user, authError } = useApp();
   const navigate = useNavigate();
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [organization, setOrganization] = useState('');
-  const [profileType, setProfileType] = useState<UserProfile['profileType']>('EMPLOYEUR_RH');
-  const [showReset, setShowReset] = useState(false);
-  const [resetSent, setResetSent] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-
-    if (!email.trim() || !email.includes('@')) {
-      setErrorMsg('Veuillez saisir une adresse électronique valide.');
+  const handleGoogleAuth = async () => {
+    setLocalError(null);
+    setSubmitting(true);
+    const res = await signInWithGoogle();
+    setSubmitting(false);
+    if (!res.ok) {
+      setLocalError(res.error || 'Connexion impossible.');
       return;
     }
-    if (password.trim().length < 6) {
-      setErrorMsg('Le mot de passe doit comporter au moins 6 caractères.');
-      return;
-    }
-    if (mode === 'inscription' && name.trim().length < 2) {
-      setErrorMsg('Veuillez renseigner votre nom complet.');
-      return;
-    }
-
-    signIn({
-      id: `user-${Date.now()}`,
-      name: mode === 'inscription' ? name.trim() : email.split('@')[0],
-      email: email.trim(),
-      organization: organization.trim() || undefined,
-      profileType,
-      role: 'UTILISATEUR',
-      emailVerified: mode === 'connexion',
-    });
     navigate('/espace-personnel');
   };
 
@@ -56,173 +33,58 @@ export function AuthPage({ mode }: { mode: 'connexion' | 'inscription' }) {
         ]}
       />
 
-      <div className="bg-white border border-[#DDE1DC] rounded-sm p-6 sm:p-8">
-        <h1 className="font-serif text-3xl font-semibold text-[#173F35]">
-          {mode === 'connexion' ? 'Connexion à votre espace personnel' : 'Créer un espace personnel Socialeg'}
+      <div className="g-card-elevated p-6 sm:p-8">
+        <h1 className="font-serif text-3xl font-semibold text-foreground">
+          {mode === 'connexion' ? 'Connexion à votre espace personnel' : 'Activer votre espace personnel Socialeg'}
         </h1>
-        <p className="text-sm text-[#66706A] mt-2">
-          Conservez vos favoris juridiques, dossiers thématiques, recherches sauvegardées et alertes de veille sociale.
+        <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+          Connectez-vous avec votre compte Google pour synchroniser vos favoris juridiques, dossiers thématiques, annotations et alertes de veille sociale.
         </p>
 
-        {showReset ? (
-          <div className="mt-6 space-y-4">
-            <h2 className="font-serif text-lg font-semibold text-[#202522]">Réinitialisation du mot de passe</h2>
-            {resetSent ? (
-              <p className="text-sm text-[#173F35] bg-[#173F35]/5 border border-[#173F35]/25 p-3 rounded-sm">
-                Si un compte correspond à l’adresse indiquée, un lien de réinitialisation sécurisé vient d’être préparé.
-              </p>
-            ) : (
-              <>
-                <div>
-                  <label htmlFor="reset-email" className="block text-sm font-medium text-[#202522] mb-1">
-                    Adresse électronique du compte
-                  </label>
-                  <input
-                    id="reset-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nom@organisation.ci"
-                    className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (email.includes('@')) setResetSent(true);
-                  }}
-                  className="px-4 py-2 text-sm font-medium bg-[#173F35] text-white rounded-sm hover:bg-[#315B4C] cursor-pointer"
-                >
-                  Envoyer le lien de réinitialisation
-                </button>
-              </>
-            )}
-            <div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowReset(false);
-                  setResetSent(false);
-                }}
-                className="text-xs text-[#173F35] hover:underline cursor-pointer"
+        {user ? (
+          <div className="mt-6 g-card p-4 space-y-3">
+            <p className="text-sm text-foreground font-medium">
+              Vous êtes connecté en tant que <strong>{user.name}</strong> ({user.email}).
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to="/espace-personnel"
+                className="px-4 py-2 text-xs font-medium bg-primary text-white rounded-md hover:bg-primary-hover hover:no-underline"
               >
-                ← Retour à la connexion
-              </button>
+                Accéder à mon espace →
+              </Link>
+              {user.role !== 'UTILISATEUR' && (
+                <Link
+                  to="/administration"
+                  className="px-4 py-2 text-xs font-medium bg-primary-subtle text-primary rounded-md hover:bg-primary-subtle-hover hover:text-primary hover:no-underline"
+                >
+                  Ouvrir le back-office →
+                </Link>
+              )}
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            {mode === 'inscription' && (
-              <>
-                <div>
-                  <label htmlFor="auth-name" className="block text-sm font-medium text-[#202522] mb-1">
-                    Nom complet *
-                  </label>
-                  <input
-                    id="auth-name"
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Ex. Kouassi Amenan"
-                    className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="auth-profile" className="block text-sm font-medium text-[#202522] mb-1">
-                    Profil principal
-                  </label>
-                  <select
-                    id="auth-profile"
-                    value={profileType}
-                    onChange={(e) => setProfileType(e.target.value as UserProfile['profileType'])}
-                    className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm bg-white"
-                  >
-                    <option value="EMPLOYEUR_RH">Employeur / Responsable RH</option>
-                    <option value="SALARIE_ASSURE">Salarié / Assuré social</option>
-                    <option value="JURISTE_AVOCAT">Juriste / Avocat / Inspecteur</option>
-                    <option value="ETUDIANT_CHERCHEUR">Étudiant / Chercheur</option>
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="auth-org" className="block text-sm font-medium text-[#202522] mb-1">
-                    Organisation / Cabinet (facultatif)
-                  </label>
-                  <input
-                    id="auth-org"
-                    type="text"
-                    value={organization}
-                    onChange={(e) => setOrganization(e.target.value)}
-                    className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm"
-                  />
-                </div>
-              </>
-            )}
-
-            <div>
-              <label htmlFor="auth-email" className="block text-sm font-medium text-[#202522] mb-1">
-                Adresse électronique *
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="nom@organisation.ci"
-                className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="auth-pass" className="block text-sm font-medium text-[#202522] mb-1">
-                Mot de passe *
-              </label>
-              <input
-                id="auth-pass"
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm"
-              />
-            </div>
-
-            {errorMsg && (
-              <p role="alert" className="text-xs text-[#8B2E2E] bg-[#8B2E2E]/5 border border-[#8B2E2E]/25 px-3 py-2 rounded-sm">
-                {errorMsg}
+          <div className="mt-6 space-y-4">
+            {(localError || authError) && (
+              <p role="alert" className="text-xs text-status-danger bg-status-danger-subtle px-3 py-2.5 rounded-md">
+                {localError || authError}
               </p>
             )}
 
             <button
-              type="submit"
-              className="w-full py-2.5 text-sm font-medium bg-[#173F35] text-white rounded-sm hover:bg-[#315B4C] cursor-pointer"
+              type="button"
+              disabled={submitting}
+              onClick={handleGoogleAuth}
+              className="w-full py-3 px-4 text-sm font-medium bg-primary text-white rounded-md hover:bg-primary-hover disabled:opacity-60 flex items-center justify-center gap-2.5 cursor-pointer"
             >
-              {mode === 'connexion' ? 'Se connecter' : 'Créer mon espace personnel'}
+              <User className="w-4 h-4" aria-hidden="true" />
+              <span>{submitting ? 'Authentification en cours…' : 'Continuer avec Google'}</span>
             </button>
 
-            <div className="pt-3 border-t border-[#DDE1DC] flex flex-wrap items-center justify-between gap-2 text-xs text-[#66706A]">
-              {mode === 'connexion' ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setShowReset(true)}
-                    className="text-[#173F35] hover:underline cursor-pointer"
-                  >
-                    Mot de passe oublié ?
-                  </button>
-                  <Link to="/inscription" className="text-[#173F35] font-medium hover:underline">
-                    Créer un compte →
-                  </Link>
-                </>
-              ) : (
-                <Link to="/connexion" className="text-[#173F35] font-medium hover:underline">
-                  Déjà inscrit ? Se connecter →
-                </Link>
-              )}
-            </div>
-          </form>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Votre profil est synchronisé de façon sécurisée. Les membres habilités du comité éditorial accèdent automatiquement au back-office selon leur rôle attribué.
+            </p>
+          </div>
         )}
       </div>
     </div>
@@ -234,7 +96,6 @@ export function PersonalSpacePage() {
   const {
     user,
     signOut,
-    verifyEmail,
     bookmarks,
     toggleBookmark,
     assignBookmarkCollection,
@@ -311,15 +172,15 @@ export function PersonalSpacePage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Breadcrumbs items={[{ label: 'Accueil', to: '/' }, { label: 'Espace personnel' }]} />
 
-      <header className="pb-6 border-b border-[#DDE1DC] flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <header className="pb-6 border-b border-border flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.12em] text-[#66706A] font-medium mb-1">
+          <p className="text-xs uppercase tracking-[0.12em] text-muted-foreground font-medium mb-1">
             Bibliothèque personnelle — Droit social ivoirien
           </p>
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#173F35]">
+          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
             {user ? `Espace de ${user.name}` : 'Espace personnel'}
           </h1>
-          <p className="text-sm text-[#66706A] mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             {user
               ? `${user.email}${user.organization ? ` · ${user.organization}` : ''}`
               : 'Mode session locale active : vos favoris, collections et alertes sont enregistrés sur ce navigateur.'}
@@ -331,7 +192,7 @@ export function PersonalSpacePage() {
             <button
               type="button"
               onClick={signOut}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-[#DDE1DC] text-[#202522] rounded-sm hover:bg-[#F8F7F2] cursor-pointer"
+              className="g-btn-tonal inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Se déconnecter</span>
@@ -340,14 +201,14 @@ export function PersonalSpacePage() {
             <>
               <Link
                 to="/connexion"
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-[#173F35] text-white rounded-sm hover:bg-[#315B4C]"
+                className="g-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium hover:no-underline"
               >
                 <User className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Se connecter</span>
               </Link>
               <Link
                 to="/inscription"
-                className="px-4 py-2 text-xs font-medium border border-[#173F35] text-[#173F35] rounded-sm hover:bg-[#F8F7F2]"
+                className="g-btn-tonal px-4 py-2 text-xs font-medium hover:text-primary hover:no-underline"
               >
                 Créer un compte
               </Link>
@@ -356,22 +217,8 @@ export function PersonalSpacePage() {
         </div>
       </header>
 
-      {user && !user.emailVerified && (
-        <div className="mt-5 border-l-2 border-[#B67D42] bg-[#F8F7F2] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-          <span>Votre adresse électronique n’est pas encore confirmée pour les alertes par courriel.</span>
-          <button
-            type="button"
-            onClick={verifyEmail}
-            className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium bg-[#173F35] text-white rounded-sm hover:bg-[#315B4C] cursor-pointer"
-          >
-            <Check className="w-3.5 h-3.5" />
-            <span>Confirmer mon adresse</span>
-          </button>
-        </div>
-      )}
-
       {/* Navigation Tabs */}
-      <nav aria-label="Sections de l’espace personnel" className="mt-6 flex flex-wrap gap-1 border-b border-[#DDE1DC]">
+      <nav aria-label="Sections de l’espace personnel" className="mt-6 flex flex-wrap gap-1 border-b border-border">
         {[
           { id: 'apercu', label: 'Vue d’ensemble', to: '/espace-personnel' },
           { id: 'favoris', label: `Favoris (${bookmarks.length})`, to: '/espace-personnel/favoris' },
@@ -382,10 +229,10 @@ export function PersonalSpacePage() {
             key={tab.id}
             to={tab.to}
             onClick={() => setActiveTab(tab.id as typeof activeTab)}
-            className={`px-4 py-2.5 text-sm border-b-2 -mb-px ${
+            className={`px-4 py-2.5 text-sm border-b-2 -mb-px hover:no-underline ${
               activeTab === tab.id
-                ? 'border-[#173F35] text-[#173F35] font-semibold'
-                : 'border-transparent text-[#66706A] hover:text-[#202522]'
+                ? 'border-primary text-primary font-semibold'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
             {tab.label}
@@ -397,34 +244,34 @@ export function PersonalSpacePage() {
       {activeTab === 'apercu' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-8">
           <div className="lg:col-span-8 space-y-8">
-            <section className="bg-white border border-[#DDE1DC] rounded-sm p-6">
+            <section className="g-card p-6">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="font-serif text-xl font-semibold text-[#173F35]">Historique récent de consultation</h2>
-                <span className="text-xs text-[#66706A] tabular-nums">{history.length} consulté(s)</span>
+                <h2 className="font-serif text-xl font-semibold text-foreground">Historique récent de consultation</h2>
+                <span className="text-xs text-muted-foreground tabular-nums">{history.length} consulté(s)</span>
               </div>
               {history.length === 0 ? (
-                <p className="text-sm text-[#66706A]">
+                <p className="text-sm text-muted-foreground">
                   Aucun texte consulté durant cette session. Explorez le{' '}
-                  <Link to="/codes/code-du-travail" className="text-[#173F35] underline">
+                  <Link to="/codes/code-du-travail" className="text-primary underline">
                     Code du travail
                   </Link>{' '}
                   ou les{' '}
-                  <Link to="/lois-reglements" className="text-[#173F35] underline">
+                  <Link to="/lois-reglements" className="text-primary underline">
                     lois et règlements
                   </Link>
                   .
                 </p>
               ) : (
-                <ul className="divide-y divide-[#DDE1DC] text-sm">
+                <ul className="divide-y divide-border text-sm">
                   {history.slice(0, 8).map((h) => (
                     <li key={h.path} className="py-2.5 flex items-center justify-between gap-4">
                       <div>
-                        <Link to={h.path} className="font-medium text-[#173F35] hover:underline">
+                        <Link to={h.path} className="font-medium text-primary hover:underline">
                           {h.title}
                         </Link>
-                        <p className="text-xs text-[#66706A]">{h.reference}</p>
+                        <p className="text-xs text-muted-foreground">{h.reference}</p>
                       </div>
-                      <span className="text-xs text-[#66706A] tabular-nums shrink-0">
+                      <span className="text-xs text-muted-foreground tabular-nums shrink-0">
                         {formatFrenchDate(h.visitedAt.slice(0, 10))}
                       </span>
                     </li>
@@ -433,19 +280,19 @@ export function PersonalSpacePage() {
               )}
             </section>
 
-            <section className="bg-white border border-[#DDE1DC] rounded-sm p-6">
-              <h2 className="font-serif text-xl font-semibold text-[#173F35] mb-4">
+            <section className="g-card p-6">
+              <h2 className="font-serif text-xl font-semibold text-foreground mb-4">
                 Recherches sauvegardées ({savedSearches.length})
               </h2>
               {savedSearches.length === 0 ? (
-                <p className="text-sm text-[#66706A]">Aucune recherche sauvegardée.</p>
+                <p className="text-sm text-muted-foreground">Aucune recherche sauvegardée.</p>
               ) : (
-                <ul className="divide-y divide-[#DDE1DC] text-sm">
+                <ul className="divide-y divide-border text-sm">
                   {savedSearches.map((s) => (
                     <li key={s.id} className="py-3 flex items-center justify-between gap-4">
                       <Link
                         to={`/recherche${s.queryString}`}
-                        className="inline-flex items-center gap-2 text-[#173F35] font-medium hover:underline"
+                        className="inline-flex items-center gap-2 text-primary font-medium hover:underline"
                       >
                         <Search className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>{s.label}</span>
@@ -454,7 +301,7 @@ export function PersonalSpacePage() {
                         type="button"
                         onClick={() => removeSavedSearch(s.id)}
                         aria-label={`Supprimer la recherche ${s.label}`}
-                        className="text-xs text-[#8B2E2E] hover:underline cursor-pointer"
+                        className="text-xs text-status-danger hover:underline cursor-pointer"
                       >
                         Supprimer
                       </button>
@@ -464,20 +311,20 @@ export function PersonalSpacePage() {
               )}
             </section>
 
-            <section className="bg-white border border-[#DDE1DC] rounded-sm p-6">
-              <h2 className="font-serif text-xl font-semibold text-[#173F35] mb-4">
+            <section className="g-card p-6">
+              <h2 className="font-serif text-xl font-semibold text-foreground mb-4">
                 Notes personnelles sur les articles ({noteEntries.length})
               </h2>
               {noteEntries.length === 0 ? (
-                <p className="text-sm text-[#66706A]">
+                <p className="text-sm text-muted-foreground">
                   Vous pouvez annoter n’importe quel article depuis sa page de lecture dans la colonne Informations.
                 </p>
               ) : (
-                <ul className="divide-y divide-[#DDE1DC] text-sm">
+                <ul className="divide-y divide-border text-sm">
                   {noteEntries.map(([articleId, text]) => (
                     <li key={articleId} className="py-3">
-                      <p className="font-mono text-xs font-semibold text-[#173F35]">{articleId}</p>
-                      <p className="text-sm text-[#202522] mt-1">{text}</p>
+                      <p className="font-mono text-xs font-semibold text-primary">{articleId}</p>
+                      <p className="text-sm text-foreground mt-1">{text}</p>
                     </li>
                   ))}
                 </ul>
@@ -486,18 +333,18 @@ export function PersonalSpacePage() {
           </div>
 
           <aside className="lg:col-span-4 space-y-6">
-            <div className="bg-[#F8F7F2] border border-[#DDE1DC] rounded-sm p-5 space-y-3">
-              <h2 className="text-xs uppercase tracking-[0.12em] font-semibold text-[#173F35]">
+            <div className="g-card p-5 space-y-3">
+              <h2 className="text-xs uppercase tracking-[0.12em] font-semibold text-foreground">
                 Export de références
               </h2>
-              <p className="text-xs text-[#66706A]">
+              <p className="text-xs text-muted-foreground">
                 Téléchargez la liste de vos textes favoris et notes personnelles au format texte ou JSON structuré.
               </p>
               <div className="flex flex-col gap-2">
                 <button
                   type="button"
                   onClick={() => handleExportBibliography('txt')}
-                  className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium bg-[#173F35] text-white rounded-sm hover:bg-[#315B4C] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium bg-primary text-white rounded-md hover:bg-primary-hover cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Exporter en texte (.txt)</span>
@@ -505,7 +352,7 @@ export function PersonalSpacePage() {
                 <button
                   type="button"
                   onClick={() => handleExportBibliography('json')}
-                  className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium border border-[#173F35] text-[#173F35] bg-white rounded-sm hover:bg-[#F8F7F2] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium bg-primary-subtle text-primary rounded-md hover:bg-primary-subtle-hover hover:text-primary cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Exporter en JSON (.json)</span>
@@ -513,12 +360,12 @@ export function PersonalSpacePage() {
               </div>
             </div>
 
-            <div className="bg-white border border-[#DDE1DC] rounded-sm p-5 space-y-2 text-xs">
-              <h2 className="uppercase tracking-[0.12em] font-semibold text-[#173F35]">Accès éditorial</h2>
-              <p className="text-[#66706A]">
+            <div className="g-card p-5 space-y-2 text-xs">
+              <h2 className="uppercase tracking-[0.12em] font-semibold text-foreground">Accès éditorial</h2>
+              <p className="text-muted-foreground">
                 Vous êtes juriste validateur ou administrateur documentaire Socialeg ?
               </p>
-              <Link to="/administration" className="inline-block text-[#173F35] font-medium hover:underline">
+              <Link to="/administration" className="inline-block text-primary font-medium hover:underline">
                 Ouvrir le back-office éditorial →
               </Link>
             </div>
@@ -528,21 +375,21 @@ export function PersonalSpacePage() {
 
       {/* Bookmarks */}
       {activeTab === 'favoris' && (
-        <section className="mt-8 bg-white border border-[#DDE1DC] rounded-sm p-6">
-          <h2 className="font-serif text-2xl font-semibold text-[#173F35] mb-4">Textes et articles favoris</h2>
+        <section className="mt-8 g-card p-6">
+          <h2 className="font-serif text-2xl font-semibold text-foreground mb-4">Textes et articles favoris</h2>
           {bookmarks.length === 0 ? (
-            <p className="text-sm text-[#66706A]">
+            <p className="text-sm text-muted-foreground">
               Aucun favori enregistré pour l’instant. Cliquez sur « Ajouter aux favoris » sur n’importe quel article ou texte.
             </p>
           ) : (
-            <ul className="divide-y divide-[#DDE1DC] border-t border-b border-[#DDE1DC]">
+            <ul className="divide-y divide-border border-t border-b border-border">
               {bookmarks.map((b) => (
                 <li key={b.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <p className="text-xs text-[#66706A] uppercase tracking-wider font-medium">
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                       {CATEGORY_LABELS[b.type]} · {b.reference}
                     </p>
-                    <Link to={b.path} className="font-serif text-lg font-semibold text-[#173F35] hover:underline">
+                    <Link to={b.path} className="font-serif text-lg font-semibold text-foreground hover:text-foreground hover:underline">
                       {b.title}
                     </Link>
                   </div>
@@ -551,7 +398,7 @@ export function PersonalSpacePage() {
                       aria-label={`Classer ${b.title} dans une collection`}
                       value={b.collectionId || ''}
                       onChange={(e) => assignBookmarkCollection(b.id, e.target.value || undefined)}
-                      className="border border-[#DDE1DC] bg-white rounded-sm px-2.5 py-1.5 text-xs"
+                      className="border border-border bg-white rounded-md px-2.5 py-1.5 text-xs"
                     >
                       <option value="">Sans dossier</option>
                       {collections.map((c) => (
@@ -564,7 +411,7 @@ export function PersonalSpacePage() {
                       type="button"
                       onClick={() => toggleBookmark(b)}
                       aria-label={`Retirer ${b.title} des favoris`}
-                      className="inline-flex items-center gap-1 text-xs text-[#8B2E2E] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs text-status-danger hover:underline cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Retirer</span>
@@ -584,32 +431,32 @@ export function PersonalSpacePage() {
             {collections.map((col) => {
               const items = bookmarks.filter((b) => b.collectionId === col.id);
               return (
-                <article key={col.id} className="bg-white border border-[#DDE1DC] rounded-sm p-5">
+                <article key={col.id} className="g-card p-5">
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <h2 className="font-serif text-xl font-semibold text-[#173F35]">{col.name}</h2>
-                      {col.description && <p className="text-sm text-[#66706A] mt-1">{col.description}</p>}
+                      <h2 className="font-serif text-xl font-semibold text-foreground">{col.name}</h2>
+                      {col.description && <p className="text-sm text-muted-foreground mt-1">{col.description}</p>}
                     </div>
                     <button
                       type="button"
                       onClick={() => deleteCollection(col.id)}
                       aria-label={`Supprimer le dossier ${col.name}`}
-                      className="text-xs text-[#8B2E2E] hover:underline cursor-pointer"
+                      className="text-xs text-status-danger hover:underline cursor-pointer"
                     >
                       Supprimer
                     </button>
                   </div>
-                  <div className="mt-4 pt-3 border-t border-[#DDE1DC]">
+                  <div className="mt-4 pt-3 border-t border-border">
                     {items.length === 0 ? (
-                      <p className="text-xs text-[#66706A]">
+                      <p className="text-xs text-muted-foreground">
                         Aucun favori classé dans ce dossier. Classez vos textes depuis l’onglet Favoris.
                       </p>
                     ) : (
                       <ul className="space-y-1.5 text-sm">
                         {items.map((it) => (
                           <li key={it.id} className="flex items-center gap-2">
-                            <Bookmark className="w-3.5 h-3.5 text-[#173F35]" />
-                            <Link to={it.path} className="text-[#173F35] hover:underline">
+                            <Bookmark className="w-3.5 h-3.5 text-primary" />
+                            <Link to={it.path} className="text-primary hover:underline">
                               {it.reference} — {it.title}
                             </Link>
                           </li>
@@ -623,13 +470,13 @@ export function PersonalSpacePage() {
           </div>
 
           <div className="lg:col-span-5">
-            <form onSubmit={handleCreateCollection} className="bg-[#F8F7F2] border border-[#DDE1DC] rounded-sm p-6 space-y-4">
-              <div className="flex items-center gap-2 text-[#173F35]">
-                <FolderPlus className="w-4 h-4" aria-hidden="true" />
-                <h2 className="font-serif text-lg font-semibold">Nouveau dossier thématique</h2>
+            <form onSubmit={handleCreateCollection} className="g-card p-6 space-y-4">
+              <div className="flex items-center gap-2 text-foreground">
+                <FolderPlus className="w-4 h-4 text-primary" aria-hidden="true" />
+                <h2 className="font-serif text-lg font-semibold text-foreground">Nouveau dossier thématique</h2>
               </div>
               <div>
-                <label htmlFor="col-name" className="block text-xs font-medium text-[#202522] mb-1">
+                <label htmlFor="col-name" className="block text-xs font-medium text-foreground mb-1">
                   Intitulé du dossier *
                 </label>
                 <input
@@ -639,11 +486,11 @@ export function PersonalSpacePage() {
                   value={colName}
                   onChange={(e) => setColName(e.target.value)}
                   placeholder="Ex. Contentieux CDD 2026"
-                  className="w-full border border-[#DDE1DC] bg-white rounded-sm px-3 py-2 text-sm"
+                  className="w-full border border-border bg-white rounded-md px-3 py-2 text-sm"
                 />
               </div>
               <div>
-                <label htmlFor="col-desc" className="block text-xs font-medium text-[#202522] mb-1">
+                <label htmlFor="col-desc" className="block text-xs font-medium text-foreground mb-1">
                   Description (facultative)
                 </label>
                 <textarea
@@ -651,13 +498,13 @@ export function PersonalSpacePage() {
                   rows={3}
                   value={colDesc}
                   onChange={(e) => setColDesc(e.target.value)}
-                  className="w-full border border-[#DDE1DC] bg-white rounded-sm px-3 py-2 text-sm"
+                  className="w-full border border-border bg-white rounded-md px-3 py-2 text-sm"
                 />
               </div>
-              {colError && <p role="alert" className="text-xs text-[#8B2E2E]">{colError}</p>}
+              {colError && <p role="alert" className="text-xs text-status-danger">{colError}</p>}
               <button
                 type="submit"
-                className="px-4 py-2 text-sm font-medium bg-[#173F35] text-white rounded-sm hover:bg-[#315B4C] cursor-pointer"
+                className="px-4 py-2 text-sm font-medium bg-primary text-white rounded-md hover:bg-primary-hover cursor-pointer"
               >
                 Créer le dossier
               </button>
@@ -669,17 +516,17 @@ export function PersonalSpacePage() {
       {/* Alerts */}
       {activeTab === 'alertes' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-8">
-          <div className="lg:col-span-7 bg-white border border-[#DDE1DC] rounded-sm p-6">
-            <h2 className="font-serif text-2xl font-semibold text-[#173F35] mb-4">Vos alertes de veille juridique</h2>
+          <div className="lg:col-span-7 g-card p-6">
+            <h2 className="font-serif text-2xl font-semibold text-foreground mb-4">Vos alertes de veille juridique</h2>
             {alerts.length === 0 ? (
-              <p className="text-sm text-[#66706A]">Aucune alerte configurée pour le moment.</p>
+              <p className="text-sm text-muted-foreground">Aucune alerte configurée pour le moment.</p>
             ) : (
-              <ul className="divide-y divide-[#DDE1DC] border-t border-b border-[#DDE1DC]">
+              <ul className="divide-y divide-border border-t border-b border-border">
                 {alerts.map((al) => (
                   <li key={al.id} className="py-4 flex items-center justify-between gap-4">
                     <div>
-                      <p className="font-medium text-sm text-[#202522]">{al.topic}</p>
-                      <p className="text-xs text-[#66706A] mt-0.5">
+                      <p className="font-medium text-sm text-foreground">{al.topic}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Fréquence : {al.frequency} · Statut : {al.active ? 'Active' : 'En pause'}
                       </p>
                     </div>
@@ -687,14 +534,14 @@ export function PersonalSpacePage() {
                       <button
                         type="button"
                         onClick={() => toggleAlertActive(al.id)}
-                        className="text-xs text-[#173F35] hover:underline cursor-pointer"
+                        className="text-xs text-primary hover:underline cursor-pointer"
                       >
                         {al.active ? 'Mettre en pause' : 'Réactiver'}
                       </button>
                       <button
                         type="button"
                         onClick={() => removeAlert(al.id)}
-                        className="text-xs text-[#8B2E2E] hover:underline cursor-pointer"
+                        className="text-xs text-status-danger hover:underline cursor-pointer"
                       >
                         Supprimer
                       </button>
@@ -706,13 +553,13 @@ export function PersonalSpacePage() {
           </div>
 
           <div className="lg:col-span-5">
-            <form onSubmit={handleAddAlert} className="bg-[#F8F7F2] border border-[#DDE1DC] rounded-sm p-6 space-y-4">
-              <div className="flex items-center gap-2 text-[#173F35]">
-                <Bell className="w-4 h-4" aria-hidden="true" />
-                <h2 className="font-serif text-lg font-semibold">Créer une alerte thématique</h2>
+            <form onSubmit={handleAddAlert} className="g-card p-6 space-y-4">
+              <div className="flex items-center gap-2 text-foreground">
+                <Bell className="w-4 h-4 text-primary" aria-hidden="true" />
+                <h2 className="font-serif text-lg font-semibold text-foreground">Créer une alerte thématique</h2>
               </div>
               <div>
-                <label htmlFor="al-topic" className="block text-xs font-medium text-[#202522] mb-1">
+                <label htmlFor="al-topic" className="block text-xs font-medium text-foreground mb-1">
                   Sujet ou référence à surveiller *
                 </label>
                 <input
@@ -722,18 +569,18 @@ export function PersonalSpacePage() {
                   value={alertTopic}
                   onChange={(e) => setAlertTopic(e.target.value)}
                   placeholder="Ex. Décrets d’application SMIG, DISA CNPS…"
-                  className="w-full border border-[#DDE1DC] bg-white rounded-sm px-3 py-2 text-sm"
+                  className="w-full border border-border bg-white rounded-md px-3 py-2 text-sm"
                 />
               </div>
               <div>
-                <label htmlFor="al-freq" className="block text-xs font-medium text-[#202522] mb-1">
+                <label htmlFor="al-freq" className="block text-xs font-medium text-foreground mb-1">
                   Fréquence de synthèse
                 </label>
                 <select
                   id="al-freq"
                   value={alertFreq}
                   onChange={(e) => setAlertFreq(e.target.value as LegalAlertItem['frequency'])}
-                  className="w-full border border-[#DDE1DC] bg-white rounded-sm px-3 py-2 text-sm"
+                  className="w-full border border-border bg-white rounded-md px-3 py-2 text-sm"
                 >
                   <option value="IMMEDIATE">Immédiate</option>
                   <option value="HEBDOMADAIRE">Hebdomadaire</option>
@@ -742,7 +589,7 @@ export function PersonalSpacePage() {
               </div>
               <button
                 type="submit"
-                className="px-4 py-2 text-sm font-medium bg-[#173F35] text-white rounded-sm hover:bg-[#315B4C] cursor-pointer"
+                className="px-4 py-2 text-sm font-medium bg-primary text-white rounded-md hover:bg-primary-hover cursor-pointer"
               >
                 Enregistrer l’alerte
               </button>

@@ -1,617 +1,953 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, FilePlus2, History, ShieldCheck, Upload } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bell,
+  Bookmark,
+  BookMarked,
+  BookOpen,
+  Briefcase,
+  ChevronRight,
+  ExternalLink,
+  FileCode2,
+  FileText,
+  FolderKanban,
+  Gavel,
+  Globe2,
+  History,
+  LayoutDashboard,
+  Library,
+  LogOut,
+  Mail,
+  Menu,
+  Newspaper,
+  PanelLeftClose,
+  PanelLeftOpen,
+  RefreshCw,
+  Scale,
+  Search,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  SlidersHorizontal,
+  Users,
+  X,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { Breadcrumbs, CATEGORY_LABELS, LegalStatusText, WORKFLOW_LABELS } from '../components/LegalBadges';
-import { ALLOWED_WORKFLOW_TRANSITIONS, canTransitionWorkflow } from '../lib/editorialWorkflow';
-import { formatFrenchDate } from '../lib/versionDiff';
-import type { EditorialWorkflowStatus, ErrorReportItem, LegalDomain, UserRole } from '../types/legal';
+import {
+  ADMIN_NAV_GROUPS,
+  ADMIN_RESOURCES,
+  canAccessResource,
+  canDeleteResource,
+  canWriteResource,
+  getResourceMeta,
+  type AdminResourceKey,
+} from '../lib/adminEngine';
+import { FilamentDashboard, type AdminOverviewPayload } from '../components/admin/FilamentDashboard';
+import { FilamentResourceTable } from '../components/admin/FilamentResourceTable';
+import { FilamentResourceForm } from '../components/admin/FilamentResourceForm';
+import type { EditorialWorkflowStatus, UserRole } from '../types/legal';
+
+const RESOURCE_ICONS: Record<AdminResourceKey, React.ComponentType<{ className?: string }>> = {
+  dashboard: LayoutDashboard,
+  legal_codes: BookOpen,
+  code_articles: FileCode2,
+  legal_documents: FileText,
+  court_decisions: Gavel,
+  collective_agreements: Briefcase,
+  international_instruments: Globe2,
+  topic_dossiers: Library,
+  news_articles: Newspaper,
+  practical_resources: FolderKanban,
+  glossary_entries: BookMarked,
+  official_sources: Scale,
+  error_reports: AlertTriangle,
+  contact_messages: Mail,
+  user_alerts: Bell,
+  user_bookmarks: Bookmark,
+  user_collections: FolderKanban,
+  users: Users,
+  audit_logs: History,
+  site_settings: Settings,
+};
 
 const ROLE_LABELS: Record<UserRole, string> = {
   SUPER_ADMIN: 'Super-administrateur',
-  ADMIN_DOCUMENTAIRE: 'Administrateur documentaire',
+  ADMIN_DOCUMENTAIRE: 'Admin documentaire',
   JURISTE_VALIDATEUR: 'Juriste validateur',
   EDITEUR_JURIDIQUE: 'Éditeur juridique',
   CONTRIBUTEUR: 'Contributeur',
-  UTILISATEUR: 'Utilisateur public',
+  UTILISATEUR: 'Lecteur public',
 };
 
+interface ToastItem {
+  id: number;
+  tone: 'success' | 'error';
+  message: string;
+}
+
+interface GlobalSearchResult {
+  resource: Exclude<AdminResourceKey, 'dashboard'>;
+  id: string;
+  title: string;
+  subtitle: string;
+}
+
 export function AdminPage() {
-  const {
-    documents,
-    errorReports,
-    auditLogs,
-    createAdminDocument,
-    transitionDocumentStatus,
-    updateErrorReportStatus,
-  } = useApp();
+  const { user, authLoading, signInWithGoogle, signOut, refreshSession, authFetch, refreshPublicCorpus } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'corpus' | 'creation' | 'signalements' | 'audit'>('corpus');
-  const [activeRole, setActiveRole] = useState<UserRole>('ADMIN_DOCUMENTAIRE');
-  const [actorName, setActorName] = useState('Koné Mamadou (Comité éditorial)');
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [duplicateWarnings, setDuplicateWarnings] = useState<
-    Array<{ id: string; title: string; reference: string; reason: string }>
-  >([]);
+  const [activeResource, setActiveResource] = useState<AdminResourceKey>('dashboard');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  // Document / Import creation form
-  const [isImportMode, setIsImportMode] = useState(false);
-  const [title, setTitle] = useState('');
-  const [reference, setReference] = useState('');
-  const [category, setCategory] = useState<'LOI' | 'ORDONNANCE' | 'DECRET' | 'ARRETE'>('DECRET');
-  const [domain, setDomain] = useState<LegalDomain>('DROIT_DU_TRAVAIL');
-  const [adoptionDate, setAdoptionDate] = useState('2026-10-01');
-  const [publicationDate, setPublicationDate] = useState('2026-10-10');
-  const [effectiveDate, setEffectiveDate] = useState('2026-10-15');
-  const [issuingAuthority, setIssuingAuthority] = useState('Président de la République en Conseil des ministres');
-  const [officialSource, setOfficialSource] = useState('JORCI / Secrétariat général du Gouvernement');
-  const [summary, setSummary] = useState('');
-  const [contentText, setContentText] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [overview, setOverview] = useState<AdminOverviewPayload | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
+  const [rowsLoading, setRowsLoading] = useState(false);
+  const [legalCodesCache, setLegalCodesCache] = useState<Array<Record<string, unknown>>>([]);
+  const [codeArticlesCache, setCodeArticlesCache] = useState<Array<Record<string, unknown>>>([]);
+  const [loadingCodeArticles, setLoadingCodeArticles] = useState(false);
+  const [reseeding, setReseeding] = useState(false);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [refreshingRights, setRefreshingRights] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
-  // Error report resolution notes
-  const [resolutionNotes, setResolutionNotes] = useState<Record<string, string>>({});
+  // Slide-over form drawer state
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerResource, setDrawerResource] = useState<Exclude<AdminResourceKey, 'dashboard'>>('legal_documents');
+  const [drawerMode, setDrawerMode] = useState<'create' | 'edit'>('create');
+  const [drawerRecord, setDrawerRecord] = useState<Record<string, unknown> | null>(null);
+  const [drawerOverrides, setDrawerOverrides] = useState<Record<string, unknown> | undefined>(undefined);
 
-  const handleTransition = async (docId: string, target: EditorialWorkflowStatus) => {
-    setFeedback(null);
-    const check = canTransitionWorkflow(
-      documents.find((d) => d.id === docId)?.workflowStatus || 'BROUILLON',
-      target,
-      activeRole
-    );
-    if (!check.allowed) {
-      setFeedback({ type: 'err', text: check.reason || 'Transition non autorisée.' });
+  // Spotlight Global Search (Cmd+K)
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [spotlightQuery, setSpotlightQuery] = useState('');
+  const [spotlightResults, setSpotlightResults] = useState<GlobalSearchResult[]>([]);
+  const [spotlightLoading, setSpotlightLoading] = useState(false);
+
+  // Toast notifications
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const pushToast = useCallback((tone: 'success' | 'error', message: string) => {
+    const id = Date.now() + Math.floor(Math.random() * 1000);
+    setToasts((prev) => [...prev, { id, tone, message }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4200);
+  }, []);
+
+  const isStaff = Boolean(user && user.role !== 'UTILISATEUR');
+
+  const fetchOverview = useCallback(async () => {
+    if (!isStaff) return;
+    setOverviewLoading(true);
+    try {
+      const res = await authFetch('/api/v1/admin/overview');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erreur lors du chargement du tableau de bord.');
+      setOverview(data);
+    } catch (err: any) {
+      pushToast('error', err?.message || 'Impossible de charger les indicateurs.');
+    } finally {
+      setOverviewLoading(false);
+    }
+  }, [isStaff, authFetch, pushToast]);
+
+  const fetchResourceRows = useCallback(
+    async (resourceKey: Exclude<AdminResourceKey, 'dashboard'>) => {
+      if (!isStaff) return;
+      setRowsLoading(true);
+      try {
+        const res = await authFetch(`/api/v1/admin/resources/${resourceKey}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Impossible de charger la ressource.');
+        const list = Array.isArray(data.items) ? data.items : [];
+        setRows(list);
+        if (resourceKey === 'legal_codes') setLegalCodesCache(list);
+        if (resourceKey === 'code_articles') setCodeArticlesCache(list);
+      } catch (err: any) {
+        pushToast('error', err?.message || 'Erreur de chargement des données.');
+        setRows([]);
+      } finally {
+        setRowsLoading(false);
+      }
+    },
+    [isStaff, authFetch, pushToast]
+  );
+
+  const ensureLegalCodesCache = useCallback(async () => {
+    if (!isStaff) return;
+    try {
+      const res = await authFetch('/api/v1/admin/resources/legal_codes');
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.items)) setLegalCodesCache(data.items);
+      }
+    } catch {
+      // ignore background cache error
+    }
+  }, [isStaff, authFetch]);
+
+  const loadCodeArticlesForRelationManager = useCallback(async () => {
+    if (!isStaff) return;
+    setLoadingCodeArticles(true);
+    try {
+      const res = await authFetch('/api/v1/admin/resources/code_articles');
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.items)) setCodeArticlesCache(data.items);
+      }
+    } finally {
+      setLoadingCodeArticles(false);
+    }
+  }, [isStaff, authFetch]);
+
+  // Initial overview + active resource fetch
+  useEffect(() => {
+    if (!isStaff) return;
+    fetchOverview();
+    ensureLegalCodesCache();
+  }, [isStaff, fetchOverview, ensureLegalCodesCache]);
+
+  useEffect(() => {
+    if (!isStaff) return;
+    if (activeResource !== 'dashboard') {
+      fetchResourceRows(activeResource);
+    }
+  }, [isStaff, activeResource, fetchResourceRows]);
+
+  // Global Cmd+K / Ctrl+K shortcut for Spotlight Search
+  useEffect(() => {
+    if (!isStaff) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSpotlightOpen((v) => !v);
+      } else if (e.key === 'Escape' && spotlightOpen) {
+        setSpotlightOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isStaff, spotlightOpen]);
+
+  // Debounced Spotlight Global Search
+  useEffect(() => {
+    if (!spotlightOpen || !isStaff) return;
+    const q = spotlightQuery.trim();
+    if (!q) {
+      setSpotlightResults([]);
       return;
     }
+    const timer = window.setTimeout(async () => {
+      setSpotlightLoading(true);
+      try {
+        const res = await authFetch(`/api/v1/admin/global-search?q=${encodeURIComponent(q)}`);
+        if (res.ok) {
+          const data = await res.json();
+          setSpotlightResults(Array.isArray(data.items) ? data.items : []);
+        }
+      } finally {
+        setSpotlightLoading(false);
+      }
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [spotlightOpen, spotlightQuery, isStaff, authFetch]);
 
-    const res = await transitionDocumentStatus(docId, target, actorName.trim() || 'Équipe éditoriale', activeRole);
-    if (!res.ok) {
-      setFeedback({ type: 'err', text: res.error || 'Échec de la transition.' });
+  const syncAfterMutation = useCallback(
+    async (targetResource?: Exclude<AdminResourceKey, 'dashboard'>) => {
+      await Promise.all([
+        fetchOverview(),
+        targetResource && targetResource === activeResource ? fetchResourceRows(targetResource) : Promise.resolve(),
+        targetResource === 'code_articles' ? loadCodeArticlesForRelationManager() : Promise.resolve(),
+        refreshPublicCorpus(),
+      ]);
+    },
+    [fetchOverview, activeResource, fetchResourceRows, loadCodeArticlesForRelationManager, refreshPublicCorpus]
+  );
+
+  const openCreateDrawer = (
+    targetResource: Exclude<AdminResourceKey, 'dashboard'>,
+    overrides?: Record<string, unknown>
+  ) => {
+    if (targetResource === 'code_articles' && legalCodesCache.length === 0) {
+      ensureLegalCodesCache();
+    }
+    setDrawerResource(targetResource);
+    setDrawerMode('create');
+    setDrawerRecord(null);
+    setDrawerOverrides(overrides);
+    setDrawerOpen(true);
+  };
+
+  const openEditDrawer = (
+    targetResource: Exclude<AdminResourceKey, 'dashboard'>,
+    record: Record<string, unknown>
+  ) => {
+    if (targetResource === 'legal_codes') {
+      loadCodeArticlesForRelationManager();
+    } else if (targetResource === 'code_articles' && legalCodesCache.length === 0) {
+      ensureLegalCodesCache();
+    }
+    setDrawerResource(targetResource);
+    setDrawerMode('edit');
+    setDrawerRecord(record);
+    setDrawerOverrides(undefined);
+    setDrawerOpen(true);
+  };
+
+  const handleDrawerSubmit = async (payload: Record<string, unknown>) => {
+    const meta = getResourceMeta(drawerResource);
+    if (drawerMode === 'create') {
+      const res = await authFetch(`/api/v1/admin/resources/${drawerResource}`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Création impossible.');
+      pushToast('success', `${meta.singularLabel} créé et enregistré dans PostgreSQL.`);
+      await syncAfterMutation(drawerResource);
+      return { duplicates: data.duplicates };
     } else {
-      setFeedback({
-        type: 'ok',
-        text: `Statut éditorial mis à jour vers « ${WORKFLOW_LABELS[target].label} » et consigné dans le journal d’audit.`,
+      const id = String(drawerRecord?.[meta.idField] ?? drawerRecord?.id ?? '');
+      const res = await authFetch(`/api/v1/admin/resources/${drawerResource}/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
       });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Mise à jour impossible.');
+      pushToast('success', `${meta.singularLabel} mis à jour avec succès.`);
+      await syncAfterMutation(drawerResource);
     }
   };
 
-  const handleCreateSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFeedback(null);
-    setDuplicateWarnings([]);
-    if (title.trim().length < 5 || reference.trim().length < 3 || summary.trim().length < 10 || contentText.trim().length < 10) {
-      setFeedback({
-        type: 'err',
-        text: 'Veuillez renseigner un titre, une référence officielle, une synthèse (10 car. min) et un contenu structuré (10 car. min).',
-      });
-      return;
-    }
-
-    setSubmitting(true);
-    const res = await createAdminDocument(
-      {
-        title: title.trim(),
-        officialTitle: title.trim(),
-        category,
-        domain,
-        reference: reference.trim(),
-        adoptionDate,
-        publicationDate,
-        effectiveDate,
-        issuingAuthority: issuingAuthority.trim(),
-        officialSource: officialSource.trim(),
-        summary: summary.trim(),
-        contentText: contentText.trim(),
-        actor: actorName.trim() || 'Équipe éditoriale',
-        role: activeRole,
-        isImport: isImportMode,
-      },
-      isImportMode
-    );
-    setSubmitting(false);
-
-    if (!res.ok) {
-      setFeedback({ type: 'err', text: res.error || 'Impossible de créer le document.' });
-      return;
-    }
-
-    if (res.duplicates && res.duplicates.length > 0) {
-      setDuplicateWarnings(res.duplicates);
-    }
-
-    setTitle('');
-    setReference('');
-    setSummary('');
-    setContentText('');
-    setFeedback({
-      type: 'ok',
-      text: isImportMode
-        ? 'Texte importé en statut « Importé (non vérifié) » avec statut juridique « Statut à vérifier ». Une validation humaine est requise avant publication.'
-        : 'Brouillon créé dans la file éditoriale. Soumettez-le en vérification puis en validation juridique avant publication.',
+  const handleDeleteRecord = async (resourceKey: Exclude<AdminResourceKey, 'dashboard'>, id: string) => {
+    const res = await authFetch(`/api/v1/admin/resources/${resourceKey}/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
     });
-    setActiveTab('corpus');
+    const data = await res.json();
+    if (!res.ok) {
+      pushToast('error', data.error || 'Suppression refusée.');
+      return;
+    }
+    pushToast('success', 'Enregistrement supprimé définitivement.');
+    await syncAfterMutation(resourceKey);
   };
 
-  const handleReportUpdate = async (report: ErrorReportItem, nextStatus: ErrorReportItem['status']) => {
-    setFeedback(null);
-    await updateErrorReportStatus(
-      report.id,
-      nextStatus,
-      resolutionNotes[report.id] || `Statut passé à ${nextStatus}`,
-      actorName.trim() || 'Équipe éditoriale',
-      activeRole
+  const handleBulkAction = async (
+    resourceKey: Exclude<AdminResourceKey, 'dashboard'>,
+    action: string,
+    ids: string[],
+    value?: string
+  ) => {
+    const res = await authFetch(`/api/v1/admin/resources/${resourceKey}/bulk`, {
+      method: 'POST',
+      body: JSON.stringify({ action, ids, value }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      pushToast('error', data.error || 'Échec de l’action groupée.');
+      return;
+    }
+    const suffix = Array.isArray(data.errors) && data.errors.length > 0 ? ` (${data.errors.length} ignoré(s))` : '';
+    pushToast('success', `Action groupée appliquée sur ${data.affected ?? ids.length} élément(s)${suffix}.`);
+    await syncAfterMutation(resourceKey);
+  };
+
+  const handleWorkflowTransition = async (docId: string, targetStatus: EditorialWorkflowStatus) => {
+    const res = await authFetch('/api/v1/admin/workflow/transition', {
+      method: 'POST',
+      body: JSON.stringify({ documentId: docId, targetStatus }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      pushToast('error', data.error || 'Transition éditoriale refusée.');
+      throw new Error(data.error || 'Transition éditoriale refusée.');
+    }
+    pushToast('success', `Statut éditorial passé à ${targetStatus}.`);
+    await syncAfterMutation('legal_documents');
+  };
+
+  const handleQuickPatch = async (
+    resourceKey: Exclude<AdminResourceKey, 'dashboard'>,
+    id: string,
+    patch: Record<string, unknown>
+  ) => {
+    const res = await authFetch(`/api/v1/admin/resources/${resourceKey}/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      pushToast('error', data.error || 'Mise à jour rapide impossible.');
+      return;
+    }
+    pushToast('success', 'Statut mis à jour.');
+    await syncAfterMutation(resourceKey);
+  };
+
+  const handleReseedCorpus = async () => {
+    setReseeding(true);
+    try {
+      const res = await authFetch('/api/v1/admin/reseed', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Échec de la synchronisation du corpus.');
+      pushToast('success', 'Textes de référence vérifiés et complétés dans PostgreSQL.');
+      await syncAfterMutation();
+    } catch (err: any) {
+      pushToast('error', err?.message || 'Erreur lors de la synchronisation.');
+    } finally {
+      setReseeding(false);
+    }
+  };
+
+  const handleSpotlightSelect = async (item: GlobalSearchResult) => {
+    setSpotlightOpen(false);
+    setSpotlightQuery('');
+    setActiveResource(item.resource);
+    try {
+      const res = await authFetch(`/api/v1/admin/resources/${item.resource}`);
+      if (res.ok) {
+        const data = await res.json();
+        const list: Array<Record<string, unknown>> = Array.isArray(data.items) ? data.items : [];
+        setRows(list);
+        const meta = getResourceMeta(item.resource);
+        const match = list.find((r) => String(r[meta.idField] ?? r.id) === item.id);
+        if (match) {
+          openEditDrawer(item.resource, match);
+        }
+      }
+    } catch {
+      // Fallback: user is still navigated to the resource table
+    }
+  };
+
+  const accessibleNavGroups = useMemo(() => {
+    if (!user) return [];
+    return ADMIN_NAV_GROUPS.map((group) => ({
+      ...group,
+      items: ADMIN_RESOURCES.filter(
+        (r) => r.group === group.id && canAccessResource(user.role, r.key)
+      ),
+    })).filter((g) => g.items.length > 0);
+  }, [user]);
+
+  const getBadgeForResource = (key: AdminResourceKey): { count: number; alert?: boolean } | null => {
+    if (!overview) return null;
+    if (key === 'error_reports') {
+      const openCount = overview.counts.open_error_reports || 0;
+      return openCount > 0 ? { count: openCount, alert: true } : { count: overview.counts.error_reports || 0 };
+    }
+    if (key === 'contact_messages') {
+      const newCount = overview.counts.new_contact_messages || 0;
+      return newCount > 0 ? { count: newCount, alert: true } : { count: overview.counts.contact_messages || 0 };
+    }
+    if (key === 'dashboard') return null;
+    const count = overview.counts[key];
+    return typeof count === 'number' ? { count } : null;
+  };
+
+  // ─── 1. Loading State ───
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-surface-secondary flex items-center justify-center p-6">
+        <div className="g-card-elevated p-8 max-w-sm w-full text-center space-y-3">
+          <div className="w-10 h-10 rounded-md bg-primary-subtle text-primary flex items-center justify-center mx-auto animate-pulse">
+            <ShieldCheck className="w-5 h-5" />
+          </div>
+          <p className="font-serif text-lg font-semibold text-foreground">Socialeg Studio</p>
+          <p className="text-xs text-muted-foreground">Vérification de votre session d’administration…</p>
+        </div>
+      </div>
     );
-    setFeedback({ type: 'ok', text: `Signalement ${report.id} passé à l’état « ${nextStatus} ».` });
-  };
+  }
 
-  const openReportsCount = errorReports.filter((r) => r.status === 'OUVERT' || r.status === 'EN_COURS').length;
-
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <Breadcrumbs items={[{ label: 'Accueil', to: '/' }, { label: 'Back-office éditorial & gouvernance' }]} />
-
-      <header className="pb-6 border-b border-[#DDE1DC] flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.12em] font-semibold text-[#173F35] mb-1">
-            <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-            <span>Administration documentaire Socialeg — Accès éditorial</span>
+  // ─── 2. Auth Gate (Unauthenticated) ───
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-surface-secondary flex flex-col items-center justify-center p-6">
+        <div className="max-w-md w-full g-menu p-8 space-y-6">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-primary-subtle text-primary text-xs font-semibold">
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Back-office éditorial & gouvernance</span>
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">
+              <span className="text-primary">socialeg</span><span className="text-accent">.</span>{' '}
+              <span className="font-serif font-normal text-xl text-foreground">Studio</span>
+            </h1>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Console d’administration intégrale du corpus juridique, du workflow de validation éditoriale, de la modération et des paramètres globaux.
+            </p>
           </div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#173F35]">
-            Chaîne de validation juridique & audit
-          </h1>
-          <p className="text-sm text-[#66706A] mt-1 max-w-3xl">
-            Circuit strict : Brouillon / Importé → En vérification → Validé juridiquement → Publié. Aucun texte importé ne peut être publié directement sans contrôle humain.
-          </p>
-        </div>
 
-        {/* RBAC Role Switcher */}
-        <div className="bg-[#F8F7F2] border border-[#DDE1DC] rounded-sm p-3 flex flex-wrap items-center gap-3 text-xs">
-          <div>
-            <label htmlFor="admin-role" className="block text-[#66706A] font-medium mb-1">
-              Rôle RBAC actif
-            </label>
-            <select
-              id="admin-role"
-              value={activeRole}
-              onChange={(e) => setActiveRole(e.target.value as UserRole)}
-              className="border border-[#DDE1DC] bg-white rounded-sm px-2.5 py-1.5 text-xs font-medium text-[#173F35]"
-            >
-              {(['ADMIN_DOCUMENTAIRE', 'JURISTE_VALIDATEUR', 'EDITEUR_JURIDIQUE', 'CONTRIBUTEUR', 'SUPER_ADMIN'] as const).map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABELS[r]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="admin-actor" className="block text-[#66706A] font-medium mb-1">
-              Opérateur consigné
-            </label>
-            <input
-              id="admin-actor"
-              type="text"
-              value={actorName}
-              onChange={(e) => setActorName(e.target.value)}
-              className="border border-[#DDE1DC] bg-white rounded-sm px-2.5 py-1.5 text-xs text-[#202522] w-52"
-            />
-          </div>
-        </div>
-      </header>
+          {authError && (
+            <div role="alert" className="bg-status-danger-subtle border border-status-danger/25 rounded-md px-4 py-3 text-xs text-status-danger">
+              {authError}
+            </div>
+          )}
 
-      {feedback && (
-        <div
-          role="status"
-          className={`mt-5 px-4 py-3 text-sm rounded-sm border flex items-center gap-2 ${
-            feedback.type === 'ok'
-              ? 'bg-[#173F35]/5 border-[#173F35]/30 text-[#173F35]'
-              : 'bg-[#8B2E2E]/5 border-[#8B2E2E]/30 text-[#8B2E2E]'
-          }`}
-        >
-          {feedback.type === 'ok' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
-          <span>{feedback.text}</span>
-        </div>
-      )}
-
-      {duplicateWarnings.length > 0 && (
-        <div className="mt-4 border-l-2 border-[#B67D42] bg-[#F8F7F2] px-4 py-3 text-xs text-[#202522]">
-          <p className="font-semibold text-[#8C5A2B]">Détection de doublon potentiel lors de l’enregistrement :</p>
-          <ul className="list-disc pl-5 mt-1 space-y-0.5">
-            {duplicateWarnings.map((d) => (
-              <li key={d.id}>
-                {d.reference} — {d.title} ({d.reason})
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {/* Admin Tabs */}
-      <nav aria-label="Modules du back-office" className="mt-6 flex flex-wrap gap-1 border-b border-[#DDE1DC]">
-        {[
-          { id: 'corpus', label: `Gestion du corpus (${documents.length})` },
-          { id: 'creation', label: 'Créer / Importer un texte' },
-          { id: 'signalements', label: `Signalements utilisateurs (${openReportsCount} ouverts)` },
-          { id: 'audit', label: `Journal d’audit (${auditLogs.length})` },
-        ].map((tab) => (
           <button
-            key={tab.id}
             type="button"
-            onClick={() => setActiveTab(tab.id as typeof activeTab)}
-            className={`px-4 py-2.5 text-sm border-b-2 -mb-px cursor-pointer ${
-              activeTab === tab.id
-                ? 'border-[#173F35] text-[#173F35] font-semibold'
-                : 'border-transparent text-[#66706A] hover:text-[#202522]'
-            }`}
+            disabled={authSubmitting}
+            onClick={async () => {
+              setAuthError(null);
+              setAuthSubmitting(true);
+              try {
+                await signInWithGoogle();
+              } catch (err: any) {
+                setAuthError(err?.message || 'Connexion Google interrompue.');
+              } finally {
+                setAuthSubmitting(false);
+              }
+            }}
+            className="w-full inline-flex items-center justify-center gap-3 px-5 py-3.5 text-sm font-semibold bg-primary text-white rounded-lg hover:bg-primary-hover disabled:opacity-60 cursor-pointer transition-all"
           >
-            {tab.label}
+            <ShieldCheck className="w-4 h-4" />
+            <span>{authSubmitting ? 'Ouverture de Google Sign-In…' : 'Se connecter avec Google'}</span>
           </button>
+
+          <div className="g-card p-4 space-y-2 text-xs text-muted-foreground">
+            <p className="font-semibold text-foreground">Contrôle d’accès par rôles (RBAC)</p>
+            <p className="leading-relaxed">
+              Toutes les actions d’administration sont protégées côté serveur par jeton d’authentification vérifié et consignées dans le journal d’audit immuable.
+            </p>
+          </div>
+
+          <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
+            <Link to="/" className="text-primary font-medium hover:underline">
+              ← Retour au site public
+            </Link>
+            <Link to="/espace-personnel" className="text-primary hover:text-foreground">
+              Espace lecteur
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── 3. RBAC Gate (Authenticated but non-staff UTILISATEUR) ───
+  if (!isStaff) {
+    return (
+      <div className="min-h-screen bg-surface-secondary flex items-center justify-center p-6">
+        <div className="max-w-md w-full g-menu p-8 space-y-5 text-center">
+          <div className="w-12 h-12 rounded-lg bg-status-warning-subtle text-status-warning flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="font-serif text-2xl font-semibold text-foreground">Accès réservé à l’équipe éditoriale</h1>
+            <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+              Vous êtes connecté en tant que <strong className="text-foreground">{user.email}</strong> avec le rôle{' '}
+              <span className="font-mono text-xs bg-surface-secondary px-1.5 py-0.5 rounded">{ROLE_LABELS[user.role]}</span>.
+              Demandez à un Super-administrateur de vous attribuer un rôle éditorial pour accéder au back-office.
+            </p>
+          </div>
+          <div className="space-y-2.5 pt-2">
+            <button
+              type="button"
+              disabled={refreshingRights}
+              onClick={async () => {
+                setRefreshingRights(true);
+                try {
+                  await refreshSession();
+                } finally {
+                  setRefreshingRights(false);
+                }
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold bg-primary text-white rounded-md hover:bg-primary-hover disabled:opacity-60 cursor-pointer transition-colors"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshingRights ? 'animate-spin' : ''}`} />
+              <span>{refreshingRights ? 'Vérification des droits…' : 'Actualiser mes droits d’accès'}</span>
+            </button>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <Link
+                to="/"
+                className="flex-1 px-4 py-2.5 text-xs font-semibold bg-primary-subtle text-primary rounded-md hover:bg-primary-subtle-hover transition-colors"
+              >
+                Retour à la bibliothèque
+              </Link>
+              <button
+                type="button"
+                onClick={() => signOut()}
+                className="flex-1 px-4 py-2.5 text-xs font-semibold border border-border text-foreground rounded-md hover:bg-surface-secondary cursor-pointer transition-colors"
+              >
+                Se déconnecter
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── 4. Full-Viewport Filament Studio Shell ───
+  const activeMeta = getResourceMeta(activeResource);
+  const activeGroup = ADMIN_NAV_GROUPS.find((g) => g.id === activeMeta.group);
+
+  const renderSidebarNav = (mobile = false) => (
+    <div className="flex flex-col h-full">
+      {/* Brand Header */}
+      <div className="h-16 px-4 border-b border-border flex items-center justify-between gap-2 shrink-0">
+        {(!sidebarCollapsed || mobile) && (
+          <Link to="/" className="min-w-0">
+            <span className="block text-xl font-bold tracking-tight text-primary leading-none">
+              socialeg<span className="text-accent">.</span>
+            </span>
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mt-1">
+              Studio Back-Office
+            </span>
+          </Link>
+        )}
+        {mobile ? (
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(false)}
+            className="p-2 text-primary hover:text-foreground hover:bg-primary-subtle/40 rounded-md cursor-pointer transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            aria-label={sidebarCollapsed ? 'Déplier la barre latérale' : 'Réduire la barre latérale'}
+            className="p-2 text-primary hover:text-foreground hover:bg-primary-subtle/40 rounded-md cursor-pointer mx-auto transition-colors"
+          >
+            {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+          </button>
+        )}
+      </div>
+
+      {/* Grouped Navigation */}
+      <nav aria-label="Navigation du back-office" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        {accessibleNavGroups.map((group) => (
+          <div key={group.id}>
+            {(!sidebarCollapsed || mobile) && (
+              <p className="px-2.5 mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                {group.label}
+              </p>
+            )}
+            <ul className="space-y-0.5">
+              {group.items.map((item) => {
+                const Icon = RESOURCE_ICONS[item.key];
+                const active = activeResource === item.key;
+                const badge = getBadgeForResource(item.key);
+                return (
+                  <li key={item.key}>
+                    <button
+                      type="button"
+                      title={sidebarCollapsed && !mobile ? item.label : undefined}
+                      onClick={() => {
+                        setActiveResource(item.key);
+                        setMobileNavOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-all duration-200 cursor-pointer ${
+                        active
+                          ? 'bg-primary-subtle text-primary font-semibold'
+                          : 'text-foreground hover:bg-primary-subtle/55 hover:text-primary active:scale-[0.985]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-primary' : 'text-muted-foreground'}`} />
+                        {(!sidebarCollapsed || mobile) && <span className="truncate">{item.label}</span>}
+                      </span>
+                      {(!sidebarCollapsed || mobile) && badge !== null && (
+                        <span
+                          className={`px-1.5 py-0.5 text-[10px] font-mono rounded-md tabular-nums shrink-0 ${
+                            active
+                              ? 'bg-white/70 text-primary'
+                              : badge.alert
+                                ? 'bg-status-danger text-white font-semibold'
+                                : 'bg-surface-secondary text-muted-foreground'
+                          }`}
+                        >
+                          {badge.count}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         ))}
       </nav>
 
-      {/* Tab 1: Corpus & Workflow */}
-      {activeTab === 'corpus' && (
-        <section className="mt-6 overflow-x-auto border border-[#DDE1DC] rounded-sm bg-white">
-          <table className="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr className="bg-[#F8F7F2] border-b border-[#DDE1DC] text-xs uppercase tracking-wider text-[#66706A]">
-                <th className="py-3 px-4 font-semibold">Référence & Titre</th>
-                <th className="py-3 px-4 font-semibold">Statut juridique</th>
-                <th className="py-3 px-4 font-semibold">Workflow éditorial</th>
-                <th className="py-3 px-4 font-semibold">Transitions autorisées ({ROLE_LABELS[activeRole]})</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#DDE1DC]">
-              {documents.map((doc) => {
-                const wfMeta = WORKFLOW_LABELS[doc.workflowStatus];
-                const nextStates = ALLOWED_WORKFLOW_TRANSITIONS[doc.workflowStatus] || [];
-                return (
-                  <tr key={doc.id} className="align-top">
-                    <td className="py-3.5 px-4">
-                      <p className="text-xs font-semibold text-[#173F35] uppercase tracking-wider">
-                        {CATEGORY_LABELS[doc.category]} · {doc.reference}
-                      </p>
-                      <Link to={`/textes/${doc.slug}`} className="font-serif text-base font-semibold text-[#202522] hover:text-[#173F35] hover:underline">
-                        {doc.title}
-                      </Link>
-                      <p className="text-xs text-[#66706A] mt-0.5 tabular-nums">
-                        Source : {doc.officialSource} · Vérifié le {formatFrenchDate(doc.lastVerifiedAt)}
-                      </p>
-                    </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <LegalStatusText status={doc.status} />
-                    </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span className={`text-xs font-medium ${wfMeta.colorClass}`}>{wfMeta.label}</span>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="flex flex-wrap gap-2">
-                        {nextStates.map((target) => {
-                          const check = canTransitionWorkflow(doc.workflowStatus, target, activeRole);
-                          return (
-                            <button
-                              key={target}
-                              type="button"
-                              onClick={() => handleTransition(doc.id, target)}
-                              title={check.allowed ? `Passer à ${WORKFLOW_LABELS[target].label}` : check.reason}
-                              className={`px-2.5 py-1 text-xs rounded-sm border cursor-pointer ${
-                                check.allowed
-                                  ? 'border-[#173F35] text-[#173F35] hover:bg-[#173F35] hover:text-white'
-                                  : 'border-[#DDE1DC] text-[#66706A] opacity-60 hover:opacity-100'
-                              }`}
-                            >
-                              → {WORKFLOW_LABELS[target].label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </section>
+      {/* Sidebar User Footer */}
+      <div className="p-3 border-t border-border bg-surface-secondary shrink-0">
+        {!sidebarCollapsed || mobile ? (
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-foreground truncate">{user.name}</p>
+              <p className="text-[10px] font-semibold text-primary truncate">{ROLE_LABELS[user.role]}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => signOut()}
+              title="Se déconnecter"
+              className="p-2 text-muted-foreground hover:text-status-danger hover:bg-primary-subtle rounded-md cursor-pointer shrink-0"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => signOut()}
+            title="Se déconnecter"
+            className="w-full flex items-center justify-center p-2 text-muted-foreground hover:text-status-danger hover:bg-primary-subtle rounded-md cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-surface-secondary text-foreground flex">
+      {/* Desktop Collapsible Sidebar — Borderless Google Drive / Cloud elevated rail */}
+      <aside
+        className={`hidden lg:flex flex-col bg-surface shadow-[1px_0_12px_rgba(25,36,33,0.04)] sticky top-0 h-screen shrink-0 transition-all duration-200 ${
+          sidebarCollapsed ? 'w-[72px]' : 'w-72'
+        }`}
+      >
+        {renderSidebarNav(false)}
+      </aside>
+
+      {/* Mobile Sidebar Drawer */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex bg-foreground/35 backdrop-blur-[2px] modal-backdrop-enter">
+          <div className="w-72 bg-surface h-full shadow-2xl">{renderSidebarNav(true)}</div>
+          <div className="flex-1" onClick={() => setMobileNavOpen(false)} />
+        </div>
       )}
 
-      {/* Tab 2: Create / Import Document */}
-      {activeTab === 'creation' && (
-        <section className="mt-6 max-w-4xl bg-white border border-[#DDE1DC] rounded-sm p-6 sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[#DDE1DC]">
-            <div>
-              <h2 className="font-serif text-2xl font-semibold text-[#173F35]">
-                {isImportMode ? 'Importer un texte officiel (mise en quarantaine)' : 'Créer un nouveau brouillon juridique'}
-              </h2>
-              <p className="text-xs text-[#66706A] mt-1">
-                Tout texte créé ou importé reçoit initialement le statut juridique « Statut à vérifier » jusqu’à validation humaine.
-              </p>
-            </div>
-            <div className="flex border border-[#DDE1DC] rounded-sm overflow-hidden text-xs">
+      {/* Main Studio Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Sticky Top Bar — Translucent Google Workspace header */}
+        <header className="sticky top-0 z-30 h-16 bg-surface/90 backdrop-blur-md shadow-[0_1px_4px_rgba(25,36,33,0.04)] px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Ouvrir le menu d’administration"
+              className="g-btn-tonal lg:hidden p-2 cursor-pointer"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <nav aria-label="Fil d’Ariane" className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground truncate">
               <button
                 type="button"
-                onClick={() => setIsImportMode(false)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 cursor-pointer ${
-                  !isImportMode ? 'bg-[#173F35] text-white font-medium' : 'bg-[#F8F7F2] text-[#202522]'
-                }`}
+                onClick={() => setActiveResource('dashboard')}
+                className="hover:text-foreground cursor-pointer"
               >
-                <FilePlus2 className="w-3.5 h-3.5" />
-                <span>Brouillon</span>
+                Studio
               </button>
-              <button
-                type="button"
-                onClick={() => setIsImportMode(true)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 cursor-pointer ${
-                  isImportMode ? 'bg-[#173F35] text-white font-medium' : 'bg-[#F8F7F2] text-[#202522]'
-                }`}
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Import structuré</span>
-              </button>
-            </div>
+              {activeGroup && (
+                <>
+                  <ChevronRight className="w-3.5 h-3.5 opacity-50 shrink-0" />
+                  <span className="truncate">{activeGroup.label}</span>
+                </>
+              )}
+              <ChevronRight className="w-3.5 h-3.5 opacity-50 shrink-0" />
+              <span className="font-semibold text-foreground truncate">{activeMeta.label}</span>
+            </nav>
           </div>
 
-          <form onSubmit={handleCreateSubmit} className="mt-6 space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="adm-ref" className="block text-xs font-medium text-[#202522] mb-1">
-                  Référence officielle *
-                </label>
-                <input
-                  id="adm-ref"
-                  type="text"
-                  required
-                  value={reference}
-                  onChange={(e) => setReference(e.target.value)}
-                  placeholder="Ex. Décret n° 2026-142"
-                  className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label htmlFor="adm-cat" className="block text-xs font-medium text-[#202522] mb-1">
-                  Nature juridique
-                </label>
-                <select
-                  id="adm-cat"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as typeof category)}
-                  className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm bg-white"
-                >
-                  <option value="LOI">Loi</option>
-                  <option value="ORDONNANCE">Ordonnance</option>
-                  <option value="DECRET">Décret</option>
-                  <option value="ARRETE">Arrêté</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="adm-title" className="block text-xs font-medium text-[#202522] mb-1">
-                Intitulé complet du texte *
-              </label>
-              <input
-                id="adm-title"
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ex. Décret fixant les modalités d’application…"
-                className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              <div>
-                <label htmlFor="adm-dom" className="block text-xs font-medium text-[#202522] mb-1">
-                  Domaine
-                </label>
-                <select
-                  id="adm-dom"
-                  value={domain}
-                  onChange={(e) => setDomain(e.target.value as LegalDomain)}
-                  className="w-full border border-[#DDE1DC] rounded-sm px-2.5 py-2 text-xs bg-white"
-                >
-                  <option value="DROIT_DU_TRAVAIL">Droit du travail</option>
-                  <option value="PREVOYANCE_SOCIALE">Prévoyance sociale</option>
-                  <option value="PROTECTION_MALADIE">Protection maladie</option>
-                  <option value="RELATIONS_COLLECTIVES">Relations collectives</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="adm-adopt" className="block text-xs font-medium text-[#202522] mb-1">
-                  Adoption
-                </label>
-                <input
-                  id="adm-adopt"
-                  type="date"
-                  value={adoptionDate}
-                  onChange={(e) => setAdoptionDate(e.target.value)}
-                  className="w-full border border-[#DDE1DC] rounded-sm px-2.5 py-2 text-xs tabular-nums"
-                />
-              </div>
-              <div>
-                <label htmlFor="adm-pub" className="block text-xs font-medium text-[#202522] mb-1">
-                  Publication JORCI
-                </label>
-                <input
-                  id="adm-pub"
-                  type="date"
-                  value={publicationDate}
-                  onChange={(e) => setPublicationDate(e.target.value)}
-                  className="w-full border border-[#DDE1DC] rounded-sm px-2.5 py-2 text-xs tabular-nums"
-                />
-              </div>
-              <div>
-                <label htmlFor="adm-eff" className="block text-xs font-medium text-[#202522] mb-1">
-                  Entrée en vigueur
-                </label>
-                <input
-                  id="adm-eff"
-                  type="date"
-                  value={effectiveDate}
-                  onChange={(e) => setEffectiveDate(e.target.value)}
-                  className="w-full border border-[#DDE1DC] rounded-sm px-2.5 py-2 text-xs tabular-nums"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="adm-auth" className="block text-xs font-medium text-[#202522] mb-1">
-                  Autorité émettrice *
-                </label>
-                <input
-                  id="adm-auth"
-                  type="text"
-                  required
-                  value={issuingAuthority}
-                  onChange={(e) => setIssuingAuthority(e.target.value)}
-                  className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label htmlFor="adm-src" className="block text-xs font-medium text-[#202522] mb-1">
-                  Source officielle primaire *
-                </label>
-                <input
-                  id="adm-src"
-                  type="text"
-                  required
-                  value={officialSource}
-                  onChange={(e) => setOfficialSource(e.target.value)}
-                  className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="adm-sum" className="block text-xs font-medium text-[#202522] mb-1">
-                Synthèse éditoriale (10 caractères min.) *
-              </label>
-              <textarea
-                id="adm-sum"
-                rows={2}
-                required
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
-                className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="adm-body" className="block text-xs font-medium text-[#202522] mb-1">
-                Texte des dispositions (séparez les paragraphes par une ligne vide) *
-              </label>
-              <textarea
-                id="adm-body"
-                rows={5}
-                required
-                value={contentText}
-                onChange={(e) => setContentText(e.target.value)}
-                placeholder="Article premier : …"
-                className="w-full border border-[#DDE1DC] rounded-sm px-3 py-2 text-sm font-serif"
-              />
-            </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            {/* Global Spotlight Search Trigger */}
+            <button
+              type="button"
+              onClick={() => setSpotlightOpen(true)}
+              className="inline-flex items-center gap-2.5 px-3.5 py-2 text-xs text-primary bg-surface-secondary rounded-xl hover:bg-surface-hover hover:shadow-[0_1px_4px_rgba(25,36,33,0.06)] cursor-pointer transition-all"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Recherche globale…</span>
+              <kbd className="hidden md:inline px-1.5 py-0.5 text-[10px] font-mono bg-white text-primary rounded-md shadow-[0_1px_2px_rgba(25,36,33,0.05)]">
+                ⌘K
+              </kbd>
+            </button>
 
             <button
-              type="submit"
-              disabled={submitting}
-              className="px-5 py-2.5 text-sm font-medium bg-[#173F35] text-white rounded-sm hover:bg-[#315B4C] disabled:opacity-60 cursor-pointer"
+              type="button"
+              onClick={() => {
+                fetchOverview();
+                if (activeResource !== 'dashboard') fetchResourceRows(activeResource);
+              }}
+              title="Actualiser"
+              className="p-2 text-primary hover:bg-primary-subtle bg-surface-secondary rounded-xl cursor-pointer transition-all active:scale-[0.96]"
             >
-              {submitting
-                ? 'Enregistrement…'
-                : isImportMode
-                  ? 'Importer dans la file de vérification'
-                  : 'Enregistrer le brouillon'}
+              <RefreshCw className={`w-3.5 h-3.5 ${overviewLoading || rowsLoading ? 'animate-spin' : ''}`} />
             </button>
-          </form>
-        </section>
-      )}
 
-      {/* Tab 3: Error Reports */}
-      {activeTab === 'signalements' && (
-        <section className="mt-6 space-y-4">
-          {errorReports.length === 0 ? (
-            <div className="bg-[#F8F7F2] border border-[#DDE1DC] rounded-sm p-8 text-center text-sm text-[#66706A]">
-              Aucun signalement documentaire en attente.
+            <Link
+              to="/"
+              className="g-btn-tonal inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold hover:text-primary hover:no-underline"
+            >
+              <span className="hidden sm:inline">Site public</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </header>
+
+        {/* Studio Main Canvas */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+          {activeResource === 'dashboard' ? (
+            <div className="space-y-6">
+              <div>
+                <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-foreground">
+                  Tableau de bord — Pilotage Socialeg
+                </h1>
+                <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+                  Supervision en temps réel de l’ensemble des ressources juridiques, éditoriales et communautaires.
+                </p>
+              </div>
+              <FilamentDashboard
+                overview={overview}
+                loading={overviewLoading}
+                userRole={user.role}
+                onNavigateResource={(key) => setActiveResource(key)}
+                onReseedCorpus={handleReseedCorpus}
+                reseeding={reseeding}
+              />
             </div>
           ) : (
-            errorReports.map((rep) => (
-              <article key={rep.id} className="bg-white border border-[#DDE1DC] rounded-sm p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#66706A]">
-                  <span className="font-mono font-semibold text-[#173F35]">{rep.id} · {rep.category}</span>
-                  <span className="tabular-nums">
-                    Statut : <strong className="text-[#202522]">{rep.status}</strong> · {formatFrenchDate(rep.createdAt.slice(0, 10))}
-                  </span>
-                </div>
-                <h2 className="font-serif text-lg font-semibold text-[#173F35] mt-1">{rep.documentRef}</h2>
-                <p className="text-sm text-[#202522] mt-2 leading-relaxed">{rep.description}</p>
-                {rep.reporterEmail && <p className="text-xs text-[#66706A] mt-1">Contact : {rep.reporterEmail}</p>}
-                {rep.resolutionNote && (
-                  <p className="text-xs text-[#315B4C] mt-2 bg-[#F8F7F2] px-3 py-1.5 border border-[#DDE1DC] rounded-sm">
-                    Note de traitement : {rep.resolutionNote}
-                  </p>
-                )}
-
-                <div className="mt-4 pt-3 border-t border-[#DDE1DC] flex flex-wrap items-center gap-3">
-                  <input
-                    type="text"
-                    aria-label={`Note de résolution pour ${rep.id}`}
-                    value={resolutionNotes[rep.id] || ''}
-                    onChange={(e) => setResolutionNotes((prev) => ({ ...prev, [rep.id]: e.target.value }))}
-                    placeholder="Note de vérification sur source officielle…"
-                    className="flex-1 min-w-[220px] border border-[#DDE1DC] rounded-sm px-3 py-1.5 text-xs"
-                  />
-                  {(['EN_COURS', 'RESOLU', 'REJETE'] as const).map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => handleReportUpdate(rep, st)}
-                      className="px-3 py-1.5 text-xs font-medium border border-[#173F35] text-[#173F35] rounded-sm hover:bg-[#173F35] hover:text-white cursor-pointer"
-                    >
-                      Marquer {st}
-                    </button>
-                  ))}
-                </div>
-              </article>
-            ))
+            <FilamentResourceTable
+              resource={activeResource}
+              rows={rows}
+              loading={rowsLoading}
+              userRole={user.role}
+              canWrite={canWriteResource(user.role, activeResource)}
+              canDelete={canDeleteResource(user.role, activeResource)}
+              onRefresh={() => {
+                fetchOverview();
+                fetchResourceRows(activeResource);
+              }}
+              onCreate={() => openCreateDrawer(activeResource)}
+              onEdit={(row) => openEditDrawer(activeResource, row)}
+              onDelete={(id) => handleDeleteRecord(activeResource, id)}
+              onBulkAction={(action, ids, val) => handleBulkAction(activeResource, action, ids, val)}
+              onQuickWorkflow={activeResource === 'legal_documents' ? handleWorkflowTransition : undefined}
+              onQuickPatch={(id, patch) => handleQuickPatch(activeResource, id, patch)}
+            />
           )}
-        </section>
+        </main>
+      </div>
+
+      {/* Filament Slide-Over Form & Relation Manager Drawer */}
+      <FilamentResourceForm
+        open={drawerOpen}
+        resource={drawerResource}
+        mode={drawerMode}
+        record={drawerRecord}
+        userRole={user.role}
+        canWrite={canWriteResource(user.role, drawerResource)}
+        canDelete={canDeleteResource(user.role, drawerResource)}
+        legalCodesList={legalCodesCache}
+        codeArticlesList={codeArticlesCache}
+        loadingCodeArticles={loadingCodeArticles}
+        initialOverrides={drawerOverrides}
+        onClose={() => setDrawerOpen(false)}
+        onSubmit={handleDrawerSubmit}
+        onTransitionWorkflow={drawerResource === 'legal_documents' ? handleWorkflowTransition : undefined}
+        onCreateChildArticle={(codeId) => openCreateDrawer('code_articles', { codeId })}
+        onEditChildArticle={(article) => openEditDrawer('code_articles', article)}
+        onDeleteChildArticle={(articleId) => handleDeleteRecord('code_articles', articleId)}
+      />
+
+      {/* Global Spotlight Search Modal (Cmd+K) */}
+      {spotlightOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-foreground/35 backdrop-blur-[2px] flex items-start justify-center pt-[12vh] p-4 modal-backdrop-enter"
+          onClick={() => setSpotlightOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Recherche globale back-office"
+            onClick={(e) => e.stopPropagation()}
+            className="g-menu max-w-xl w-full overflow-hidden modal-sheet-enter"
+          >
+            <div className="px-4 py-3.5 border-b border-border-subtle flex items-center gap-3">
+              <Search className="w-4 h-4 text-primary" />
+              <input
+                type="search"
+                autoFocus
+                value={spotlightQuery}
+                onChange={(e) => setSpotlightQuery(e.target.value)}
+                placeholder="Rechercher un code, article, décret, décision, utilisateur, paramètre…"
+                className="flex-1 text-sm text-foreground border-0 focus:shadow-none focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setSpotlightOpen(false)}
+                className="g-btn-tonal text-xs px-2.5 py-1 cursor-pointer"
+              >
+                ESC
+              </button>
+            </div>
+            <div className="max-h-80 overflow-y-auto p-2 space-y-1">
+              {!spotlightQuery.trim() ? (
+                <div className="p-6 text-center text-xs text-muted-foreground">
+                  Tapez un mot-clé, un numéro d’article, une référence de loi ou un courriel pour naviguer instantanément.
+                </div>
+              ) : spotlightLoading ? (
+                <div className="p-6 text-center text-xs text-muted-foreground">Recherche transversale…</div>
+              ) : spotlightResults.length === 0 ? (
+                <div className="p-6 text-center text-xs text-muted-foreground">
+                  Aucun résultat pour « {spotlightQuery} ».
+                </div>
+              ) : (
+                spotlightResults.map((res) => {
+                  const meta = getResourceMeta(res.resource);
+                  return (
+                    <button
+                      key={`${res.resource}-${res.id}`}
+                      type="button"
+                      onClick={() => handleSpotlightSelect(res)}
+                      className="g-row w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground truncate">{res.title}</p>
+                        {res.subtitle && <p className="text-xs text-muted-foreground truncate">{res.subtitle}</p>}
+                      </div>
+                      <span className="px-2 py-0.5 text-[10px] font-semibold bg-primary-subtle text-primary rounded-md shrink-0">
+                        {meta.label}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
-      {/* Tab 4: Audit Logs */}
-      {activeTab === 'audit' && (
-        <section className="mt-6 bg-white border border-[#DDE1DC] rounded-sm overflow-x-auto">
-          <div className="px-4 py-3 bg-[#F8F7F2] border-b border-[#DDE1DC] flex items-center gap-2 text-xs font-semibold text-[#173F35] uppercase tracking-wider">
-            <History className="w-4 h-4" aria-hidden="true" />
-            <span>Journal d’audit éditorial immuable</span>
-          </div>
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-[#DDE1DC] text-[#66706A] uppercase tracking-wider">
-                <th className="py-2.5 px-4 font-semibold">Horodatage</th>
-                <th className="py-2.5 px-4 font-semibold">Acteur & rôle</th>
-                <th className="py-2.5 px-4 font-semibold">Action</th>
-                <th className="py-2.5 px-4 font-semibold">Cible</th>
-                <th className="py-2.5 px-4 font-semibold">Détails</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#DDE1DC]">
-              {auditLogs.map((log) => (
-                <tr key={log.id}>
-                  <td className="py-2.5 px-4 font-mono text-[#66706A] whitespace-nowrap tabular-nums">
-                    {log.timestamp.replace('T', ' ').slice(0, 19)}
-                  </td>
-                  <td className="py-2.5 px-4 text-[#202522]">
-                    <span className="font-medium">{log.actor}</span>{' '}
-                    <span className="text-[#66706A]">({log.role})</span>
-                  </td>
-                  <td className="py-2.5 px-4 font-mono font-semibold text-[#173F35] whitespace-nowrap">{log.action}</td>
-                  <td className="py-2.5 px-4 text-[#202522]">{log.target}</td>
-                  <td className="py-2.5 px-4 text-[#66706A]">{log.details}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+      {/* Toast Stack */}
+      {toasts.length > 0 && (
+        <div className="fixed bottom-5 right-5 z-50 space-y-2 max-w-sm w-full pointer-events-none">
+          {toasts.map((t) => (
+            <div
+              key={t.id}
+              className={`pointer-events-auto px-4 py-3 rounded-lg shadow-xl text-xs font-medium flex items-center justify-between gap-3 ${
+                t.tone === 'success'
+                  ? 'bg-primary text-white'
+                  : 'bg-status-danger text-white'
+              }`}
+            >
+              <span>{t.message}</span>
+              <button
+                type="button"
+                onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
+                className="opacity-75 hover:opacity-100 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );

@@ -1,38 +1,38 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
-import { NEWS_ARTICLES, TOPIC_DOSSIERS } from '../data/topicsAndResourcesData';
+import { ArrowRight, ChevronRight, Search } from 'lucide-react';
+import { useApp } from '../context/AppContext';
 import { formatFrenchDate } from '../lib/versionDiff';
 
 const CORPUS_ENTRIES = [
   {
     title: 'Code du travail',
-    description: 'Loi n° 2015-532 · Relations individuelles et collectives',
+    description: 'Relations individuelles et collectives de travail, contrats, rémunération et ruptures.',
     to: '/codes/code-du-travail',
   },
   {
     title: 'Code de prévoyance sociale',
-    description: 'Loi n° 99-477 / Ord. 2012-03 · Cotisations, prestations et retraite',
+    description: 'Cotisations CNPS, prestations familiales, risques professionnels et retraite.',
     to: '/codes/code-de-prevoyance-sociale',
   },
   {
     title: 'Lois et règlements',
-    description: 'Lois, ordonnances, décrets et arrêtés applicables en Côte d’Ivoire',
+    description: 'Textes législatifs et réglementaires applicables en Côte d’Ivoire.',
     to: '/lois-reglements',
   },
   {
     title: 'Jurisprudence sociale',
-    description: 'Décisions et orientations des juridictions sociales ivoiriennes',
+    description: 'Décisions anonymisées et grandes orientations des juridictions sociales.',
     to: '/jurisprudence',
   },
   {
     title: 'Conventions collectives',
-    description: 'Convention collective interprofessionnelle de 1977 et branches',
+    description: 'Convention collective interprofessionnelle et accords de branche.',
     to: '/conventions-collectives',
   },
   {
     title: 'Normes internationales',
-    description: 'Conventions OIT ratifiées et instruments applicables en Côte d’Ivoire',
+    description: 'Conventions de l’OIT et instruments applicables ratifiés par la Côte d’Ivoire.',
     to: '/normes-internationales',
   },
 ];
@@ -54,6 +54,7 @@ const NEWS_STAGE_LABELS: Record<string, string> = {
 };
 
 export function HomePage() {
+  const { news, topics } = useApp();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [docType, setDocType] = useState('TOUS');
@@ -68,23 +69,25 @@ export function HomePage() {
 
   return (
     <div>
-      {/* Compact Documentary Search Band — matches Maquette_conceptuelle_de_la_page_d_accueil */}
-      <section className="bg-[#F8F7F2] border-b border-[#E3E7E2]">
-        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-10 sm:py-12">
-          <h1 className="font-serif text-3xl sm:text-[38px] leading-tight font-medium text-[#173F35] text-balance">
-            Accédez au droit social ivoirien
-          </h1>
-          <p className="text-base text-[#66706A] mt-2 max-w-2xl">
-            Recherchez les textes, articles, conventions et décisions qui encadrent les relations de travail et la prévoyance sociale en République de Côte d’Ivoire.
-          </p>
+      {/* Institutional Editorial Hero on #F5F6F3 */}
+      <section className="bg-surface-secondary border-b border-border">
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-12 sm:py-16">
+          <div className="max-w-3xl">
+            <h1 className="font-serif text-4xl sm:text-[50px] leading-[1.1] font-semibold tracking-tight text-foreground">
+              Accédez au droit social ivoirien
+            </h1>
+            <p className="text-base sm:text-lg text-muted-foreground leading-relaxed mt-4 max-w-2xl">
+              Recherchez les textes, articles, conventions et décisions qui encadrent les relations de travail et la prévoyance sociale en République de Côte d’Ivoire.
+            </p>
+          </div>
 
           <form
             onSubmit={handleSearch}
             role="search"
             aria-label="Recherche documentaire principale"
-            className="mt-6 flex flex-col sm:flex-row border border-[#DDE3DE] bg-white rounded-2xl overflow-hidden shadow-[0_2px_12px_rgba(23,63,53,0.06)] hover:border-[#C5D0C9] focus-within:border-[#173F35]/40 focus-within:shadow-[0_8px_28px_rgba(23,63,53,0.10),0_0_0_3.5px_rgba(23,63,53,0.09)] transition-all duration-300"
+            className="g-search-surface max-w-4xl mt-7 flex flex-col sm:flex-row sm:items-center rounded-xl overflow-hidden p-1.5"
           >
-            <div className="relative sm:w-56 border-b sm:border-b-0 sm:border-r border-[#E6EAE5] bg-white">
+            <div className="relative sm:w-48 border-b sm:border-b-0 sm:border-r border-border">
               <label htmlFor="home-doc-type" className="sr-only">
                 Type de document
               </label>
@@ -92,7 +95,7 @@ export function HomePage() {
                 id="home-doc-type"
                 value={docType}
                 onChange={(e) => setDocType(e.target.value)}
-                className="w-full h-12 pl-4 pr-9 text-sm text-[#202522] bg-white appearance-none cursor-pointer border-0 focus:shadow-none focus:border-transparent"
+                className="w-full h-11 pl-3.5 pr-8 text-sm font-medium text-foreground bg-transparent appearance-none cursor-pointer border-0 focus:shadow-none focus:border-transparent"
               >
                 <option value="TOUS">Tous les documents</option>
                 <option value="CODE">Codes et articles</option>
@@ -106,13 +109,13 @@ export function HomePage() {
               </select>
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#66706A] text-xs"
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs"
               >
                 ▾
               </span>
             </div>
 
-            <div className="flex-1">
+            <div className="flex-1 flex items-center pl-3">
               <label htmlFor="home-search-input" className="sr-only">
                 Mot-clé, numéro d’article ou référence juridique
               </label>
@@ -122,42 +125,44 @@ export function HomePage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Mot-clé, numéro d’article (ex. Art. 18.9), référence de loi…"
-                className="w-full h-12 px-4 text-base text-[#202522] placeholder:text-[#66706A] bg-white border-0 focus:shadow-none focus:border-transparent"
+                className="w-full h-11 px-2 text-base text-foreground placeholder:text-muted-foreground bg-transparent border-0 focus:shadow-none focus:border-transparent"
               />
             </div>
 
             <button
               type="submit"
-              className="h-11 sm:h-10 sm:my-1 sm:mr-1 px-6 bg-[#173F35] text-white text-sm font-semibold rounded-none sm:rounded-xl hover:bg-[#315B4C] shadow-[0_1px_3px_rgba(23,63,53,0.18)] hover:shadow-[0_4px_12px_rgba(23,63,53,0.22)] whitespace-nowrap shrink-0 cursor-pointer"
+              className="g-btn-primary h-10 sm:h-11 px-6 text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Rechercher
+              <Search className="w-4 h-4 sm:hidden" aria-hidden="true" />
+              <span>Rechercher</span>
             </button>
           </form>
 
-          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[#66706A]">
-              <span>Exemples :</span>
+          {/* Search Examples & Utility Links */}
+          <div className="max-w-4xl mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <span className="font-medium text-muted-foreground">Exemples :</span>
               {QUICK_EXAMPLES.map((term) => (
                 <Link
                   key={term}
                   to={`/recherche?q=${encodeURIComponent(term)}`}
-                  className="px-2 py-0.5 rounded-md text-[#315B4C] hover:text-[#173F35] hover:bg-[#173F35]/[0.07] hover:no-underline soft-link-press"
+                  className="text-foreground hover:text-primary hover:underline"
                 >
                   {term}
                 </Link>
               ))}
             </div>
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-3">
               <Link
                 to="/recherche-avancee"
-                className="px-2 py-0.5 rounded-md font-semibold text-[#173F35] hover:bg-[#173F35]/[0.07] hover:no-underline whitespace-nowrap soft-link-press"
+                className="text-brand-blue font-medium hover:underline whitespace-nowrap"
               >
                 Recherche avancée
               </Link>
-              <span aria-hidden="true" className="text-[#D8DDD7]">|</span>
+              <span aria-hidden="true" className="text-border">|</span>
               <Link
                 to="/aide"
-                className="px-2 py-0.5 rounded-md text-[#66706A] hover:text-[#173F35] hover:bg-[#173F35]/[0.06] hover:no-underline whitespace-nowrap soft-link-press"
+                className="text-muted-foreground hover:text-brand-blue hover:underline whitespace-nowrap"
               >
                 Aide à la recherche
               </Link>
@@ -166,222 +171,197 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Main Editorial Directory: Les corpus juridiques */}
-      <section className="max-w-[1160px] mx-auto px-4 sm:px-6 pt-10 pb-6" aria-labelledby="heading-corpus">
-        <div className="flex items-baseline justify-between gap-4 pb-3 border-b border-[#202522]/85">
-          <h2 id="heading-corpus" className="font-serif text-2xl sm:text-[26px] font-medium text-[#202522]">
+      {/* Editorial Corpus Directory — 2-Column Structured Presentation */}
+      <section className="max-w-[1160px] mx-auto px-4 sm:px-6 pt-12 pb-10" aria-labelledby="heading-corpus">
+        <div className="pb-3 border-b border-primary">
+          <h2 id="heading-corpus" className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
             Les corpus juridiques
           </h2>
-          <Link
-            to="/codes"
-            className="text-sm text-[#173F35] font-medium px-2.5 py-1 -mr-2.5 rounded-lg hover:bg-[#F8F7F2] hover:no-underline whitespace-nowrap soft-link-press"
-          >
-            Tout le répertoire →
-          </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 mt-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 mt-2">
           {CORPUS_ENTRIES.map((entry) => (
-            <div key={entry.to} className="border-b border-[#E3E7E2] py-1">
-              <Link
-                to={entry.to}
-                className="group flex items-center justify-between gap-4 py-3 px-3.5 -mx-3.5 rounded-xl hover:bg-[#F8F7F2] hover:no-underline soft-link-press"
-              >
-                <div>
-                  <h3 className="font-sans text-base font-semibold text-[#202522] group-hover:text-[#173F35] transition-colors">
-                    {entry.title}
-                  </h3>
-                  <p className="text-sm text-[#66706A] mt-0.5">{entry.description}</p>
-                </div>
-                <ArrowRight
-                  className="w-4 h-4 text-[#66706A] group-hover:text-[#173F35] group-hover:translate-x-1 transition-all duration-200 shrink-0"
-                  aria-hidden="true"
-                />
-              </Link>
-            </div>
+            <Link
+              key={entry.to}
+              to={entry.to}
+              className="group flex items-center justify-between gap-4 py-5 px-3 -mx-3 border-b border-border rounded-lg hover:bg-surface-secondary hover:no-underline transition-colors"
+            >
+              <div>
+                <h3 className="font-sans text-lg font-semibold text-foreground group-hover:text-brand-blue transition-colors">
+                  {entry.title}
+                </h3>
+                <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+                  {entry.description}
+                </p>
+              </div>
+              <ArrowRight
+                className="w-5 h-5 text-brand-blue shrink-0 group-hover:translate-x-1 transition-transform duration-200"
+                aria-hidden="true"
+              />
+            </Link>
           ))}
         </div>
       </section>
 
       {/* Profile Pathways: Employeurs et RH | Salariés et assurés sociaux */}
       <section className="max-w-[1160px] mx-auto px-4 sm:px-6 py-8" aria-label="Accès par profil">
-        <div className="bg-[#F8F7F2] border border-[#E3E7E2] rounded-2xl soft-surface grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#E3E7E2] overflow-hidden">
-          <div className="p-6 sm:p-8 flex flex-col justify-between">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="g-card p-6 sm:p-8 flex flex-col justify-between">
             <div>
-              <h2 className="font-serif text-2xl font-medium text-[#173F35]">
+              <h2 className="font-serif text-2xl font-semibold text-foreground">
                 Employeurs et RH
               </h2>
-              <p className="text-sm text-[#66706A] mt-1">
-                Sécurisez vos obligations en droit du travail, paie et prévoyance sociale.
+              <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                Sécurisez vos obligations en droit du travail, gestion de la paie et prévoyance sociale.
               </p>
-              <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-y-1 gap-x-3 text-sm text-[#202522]">
-                <li>
-                  <Link to="/ressources/guide-pratique-embauche-salarie-cote-divoire" className="inline-block px-2 py-1 -mx-2 rounded-lg hover:bg-white/85 hover:text-[#173F35] hover:no-underline soft-link-press">
-                    Embaucher un salarié
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/thematiques/contrat-de-travail-cdd-cdi" className="inline-block px-2 py-1 -mx-2 rounded-lg hover:bg-white/85 hover:text-[#173F35] hover:no-underline soft-link-press">
-                    Gérer un contrat de travail
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/thematiques/cotisations-sociales-cnps" className="inline-block px-2 py-1 -mx-2 rounded-lg hover:bg-white/85 hover:text-[#173F35] hover:no-underline soft-link-press">
-                    Déclarer les travailleurs (CNPS)
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/ressources/calendrier-obligations-sociales-employeur" className="inline-block px-2 py-1 -mx-2 rounded-lg hover:bg-white/85 hover:text-[#173F35] hover:no-underline soft-link-press">
-                    Calendrier des cotisations & DISA
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/thematiques/licenciement-motif-economique" className="inline-block px-2 py-1 -mx-2 rounded-lg hover:bg-white/85 hover:text-[#173F35] hover:no-underline soft-link-press">
-                    Gérer une rupture de contrat
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/thematiques/representation-personnel-syndicats" className="inline-block px-2 py-1 -mx-2 rounded-lg hover:bg-white/85 hover:text-[#173F35] hover:no-underline soft-link-press">
-                    Représentation du personnel
-                  </Link>
-                </li>
+              <ul className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-foreground">
+                {[
+                  { label: 'Embaucher un salarié', to: '/ressources/guide-pratique-embauche-salarie-cote-divoire' },
+                  { label: 'Gérer un contrat', to: '/thematiques/contrat-de-travail-cdd-cdi' },
+                  { label: 'Déclarations CNPS', to: '/thematiques/cotisations-sociales-cnps' },
+                  { label: 'Calendrier & DISA', to: '/ressources/calendrier-obligations-sociales-employeur' },
+                  { label: 'Rupture de contrat', to: '/thematiques/licenciement-motif-economique' },
+                  { label: 'Délégués & syndicats', to: '/thematiques/representation-personnel-syndicats' },
+                ].map((item) => (
+                  <li key={item.to}>
+                    <Link
+                      to={item.to}
+                      className="g-row group flex items-center justify-between py-2 px-3 bg-surface/70 hover:bg-surface hover:text-primary font-medium hover:no-underline"
+                    >
+                      <span>{item.label}</span>
+                      <ChevronRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </div>
             <div className="mt-6">
               <Link
                 to="/employeurs"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#173F35] px-3 py-1.5 -ml-3 rounded-xl hover:bg-white/85 hover:no-underline soft-link-press"
+                className="g-btn-primary inline-flex items-center gap-2 text-sm font-medium px-4 py-2 hover:no-underline"
               >
-                Accéder au parcours Employeurs et RH →
+                <span>Parcours Employeurs et RH</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             </div>
           </div>
 
-          <div className="p-6 sm:p-8 flex flex-col justify-between">
+          <div className="g-card p-6 sm:p-8 flex flex-col justify-between">
             <div>
-              <h2 className="font-serif text-2xl font-medium text-[#173F35]">
+              <h2 className="font-serif text-2xl font-semibold text-foreground">
                 Salariés et assurés sociaux
               </h2>
-              <p className="text-sm text-[#66706A] mt-1">
-                Comprenez vos droits, votre contrat, vos congés et vos prestations sociales.
+              <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                Comprenez vos droits, votre contrat de travail, vos congés payés et vos prestations sociales.
               </p>
-              <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-y-1 gap-x-3 text-sm text-[#202522]">
-                <li>
-                  <Link to="/thematiques/contrat-de-travail-cdd-cdi" className="inline-block px-2 py-1 -mx-2 rounded-lg hover:bg-white/85 hover:text-[#173F35] hover:no-underline soft-link-press">
-                    Comprendre son contrat
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/thematiques/salaire-minimum-smig" className="inline-block px-2 py-1 -mx-2 rounded-lg hover:bg-white/85 hover:text-[#173F35] hover:no-underline soft-link-press">
-                    Salaire minimum (SMIG) et paie
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/thematiques/duree-travail-conges-payes" className="inline-block px-2 py-1 -mx-2 rounded-lg hover:bg-white/85 hover:text-[#173F35] hover:no-underline soft-link-press">
-                    Vérifier ses droits aux congés
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/ressources/guide-salarie-verifier-droits-licenciement" className="inline-block px-2 py-1 -mx-2 rounded-lg hover:bg-white/85 hover:text-[#173F35] hover:no-underline soft-link-press">
-                    Comprendre un licenciement
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/thematiques/protection-maternite-egalite" className="inline-block px-2 py-1 -mx-2 rounded-lg hover:bg-white/85 hover:text-[#173F35] hover:no-underline soft-link-press">
-                    Maternité et prestations CNPS
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/thematiques/retraite-assurance-vieillesse" className="inline-block px-2 py-1 -mx-2 rounded-lg hover:bg-white/85 hover:text-[#173F35] hover:no-underline soft-link-press">
-                    Préparer sa retraite (60 ans)
-                  </Link>
-                </li>
+              <ul className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-foreground">
+                {[
+                  { label: 'Comprendre son contrat', to: '/thematiques/contrat-de-travail-cdd-cdi' },
+                  { label: 'SMIG et bulletin de paie', to: '/thematiques/salaire-minimum-smig' },
+                  { label: 'Droits aux congés', to: '/thematiques/duree-travail-conges-payes' },
+                  { label: 'En cas de licenciement', to: '/ressources/guide-salarie-verifier-droits-licenciement' },
+                  { label: 'Maternité & CNPS', to: '/thematiques/protection-maternite-egalite' },
+                  { label: 'Préparer sa retraite', to: '/thematiques/retraite-assurance-vieillesse' },
+                ].map((item) => (
+                  <li key={item.to}>
+                    <Link
+                      to={item.to}
+                      className="g-row group flex items-center justify-between py-2 px-3 bg-surface/70 hover:bg-surface hover:text-primary font-medium hover:no-underline"
+                    >
+                      <span>{item.label}</span>
+                      <ChevronRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </div>
             <div className="mt-6">
               <Link
                 to="/salaries"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#173F35] px-3 py-1.5 -ml-3 rounded-xl hover:bg-white/85 hover:no-underline soft-link-press"
+                className="g-btn-tonal inline-flex items-center gap-2 text-sm font-medium px-4 py-2 hover:text-primary hover:no-underline"
               >
-                Connaître vos droits →
+                <span>Connaître vos droits</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Two-Column Editorial Section: Actualités juridiques vérifiées + Index thématique */}
+      {/* Two-Column Section: Actualité juridique vérifiée + Index thématique */}
       <section className="max-w-[1160px] mx-auto px-4 sm:px-6 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-          {/* Verified Legal News */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-7">
-            <div className="flex items-baseline justify-between gap-4 pb-3 border-b border-[#202522]/85">
-              <h2 className="font-serif text-2xl font-medium text-[#202522]">
+            <div className="flex items-end justify-between gap-4 pb-3 border-b border-border">
+              <h2 className="font-serif text-2xl font-semibold text-foreground">
                 Actualité juridique vérifiée
               </h2>
               <Link
                 to="/actualites"
-                className="text-sm text-[#173F35] font-medium px-2.5 py-1 -mr-2.5 rounded-lg hover:bg-[#F8F7F2] hover:no-underline whitespace-nowrap soft-link-press"
+                className="text-sm text-brand-blue font-medium hover:underline whitespace-nowrap"
               >
                 Toute la veille →
               </Link>
             </div>
 
-            <div className="divide-y divide-[#E3E7E2] mt-1">
-              {NEWS_ARTICLES.slice(0, 4).map((article) => (
-                <article key={article.id} className="py-4 px-3 -mx-3 rounded-xl hover:bg-[#F8F7F2]/75 transition-colors">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#66706A] tabular-nums">
-                    <time dateTime={article.publishedAt}>{formatFrenchDate(article.publishedAt)}</time>
+            <div className="space-y-3 mt-5">
+              {news.slice(0, 4).map((article) => (
+                <article key={article.id} className="g-card-interactive p-5">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
+                    <time dateTime={article.publishedAt}>
+                      {formatFrenchDate(article.publishedAt)}
+                    </time>
                     <span aria-hidden="true">·</span>
-                    <span className="text-[#173F35] font-semibold">
+                    <span className="text-status-success font-medium">
                       {NEWS_STAGE_LABELS[article.stage] || article.stage}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>{article.source}</span>
                   </div>
-                  <h3 className="font-serif text-lg font-medium text-[#202522] mt-1 leading-snug">
-                    <Link to={`/actualites/${article.slug}`} className="hover:text-[#173F35] hover:underline">
+                  <h3 className="font-serif text-lg font-semibold text-foreground mt-1.5 leading-snug">
+                    <Link to={`/actualites/${article.slug}`} className="hover:text-brand-blue hover:underline">
                       {article.title}
                     </Link>
                   </h3>
-                  <p className="text-sm text-[#66706A] mt-1 line-clamp-2">{article.summary}</p>
+                  <p className="text-sm text-muted-foreground mt-1.5 line-clamp-2 leading-relaxed">{article.summary}</p>
                 </article>
               ))}
             </div>
           </div>
 
-          {/* Thematic Index */}
           <div className="lg:col-span-5">
-            <div className="flex items-baseline justify-between gap-4 pb-3 border-b border-[#202522]/85">
-              <h2 className="font-serif text-2xl font-medium text-[#202522]">
+            <div className="flex items-end justify-between gap-4 pb-3 border-b border-border">
+              <h2 className="font-serif text-2xl font-semibold text-foreground">
                 Index thématique
               </h2>
               <Link
                 to="/thematiques"
-                className="text-sm text-[#173F35] font-medium px-2.5 py-1 -mr-2.5 rounded-lg hover:bg-[#F8F7F2] hover:no-underline whitespace-nowrap soft-link-press"
+                className="text-sm text-brand-blue font-medium hover:underline whitespace-nowrap"
               >
                 Encyclopédie →
               </Link>
             </div>
 
-            <ul className="divide-y divide-[#E3E7E2] mt-1">
-              {TOPIC_DOSSIERS.map((topic) => (
-                <li key={topic.id}>
-                  <Link
-                    to={`/thematiques/${topic.slug}`}
-                    className="group flex items-start justify-between gap-3 py-3 px-3 -mx-3 rounded-xl hover:bg-[#F8F7F2]/85 hover:no-underline soft-link-press"
-                  >
-                    <div>
-                      <span className="text-sm font-semibold text-[#202522] group-hover:text-[#173F35] transition-colors">
-                        {topic.title}
-                      </span>
-                      <p className="text-xs text-[#66706A] mt-0.5 line-clamp-1">{topic.shortDescription}</p>
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#66706A] mt-1 shrink-0 group-hover:text-[#173F35] group-hover:translate-x-1 transition-all duration-200" aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <div className="g-card p-3 mt-5">
+              <ul className="space-y-1">
+                {topics.map((topic) => (
+                  <li key={topic.id}>
+                    <Link
+                      to={`/thematiques/${topic.slug}`}
+                      className="g-row group flex items-start justify-between gap-3 py-2.5 px-3 hover:no-underline"
+                    >
+                      <div className="min-w-0">
+                        <span className="text-sm font-medium text-foreground group-hover:text-brand-blue transition-colors block">
+                          {topic.title}
+                        </span>
+                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{topic.shortDescription}</p>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-brand-blue mt-0.5 shrink-0 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </div>
       </section>

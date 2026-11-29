@@ -1,56 +1,100 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
-  --font-sans: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  /* Apple SF Pro System Typography Stack (SF Pro Display / SF Pro Text with Inter fallback) */
+  --font-serif: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, monospace;
 
-  --color-brand-primary: #173F35;
-  --color-brand-secondary: #315B4C;
-  --color-brand-tint: #DCE5E0;
-  --color-surface-ivory: #F8F7F2;
-  --color-surface-white: #FFFFFF;
-  --color-ink-primary: #202522;
-  --color-ink-secondary: #66706A;
-  --color-border-hairline: #E2E6E1;
-  --color-accent-ochre: #B67D42;
+  /* Reference Image Palette — Deep Midnight Navy, Cobalt Blue, Cool Slate Surface, Emerald Verified & Warm Gold */
+  --color-primary: #0D1627;
+  --color-primary-hover: #1C2B47;
+  --color-primary-subtle: #E8EEF8;
+  --color-primary-subtle-hover: #D8E3F5;
 
-  /* Harmonized macOS / Google NotebookLM soft radii */
-  --radius-sm: 0.625rem;   /* 10px — replaces rigid 2px corners across inputs, cards, panels */
-  --radius-md: 0.75rem;    /* 12px */
-  --radius-lg: 0.875rem;   /* 14px */
-  --radius-xl: 1rem;       /* 16px */
-  --radius-2xl: 1.25rem;   /* 20px */
+  /* Interactive Cobalt Blue Accent (links, metadata, active labels) */
+  --color-brand-blue: #2A4DD0;
+  --color-brand-blue-hover: #1E3DB5;
 
-  /* Apple / Material Expressive deceleration curves */
-  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Pure White Canvas & Cool Apple-Slate Card/Section Surface */
+  --color-canvas: #FFFFFF;
+  --color-surface: #FFFFFF;
+  --color-surface-secondary: #F1F4F9;
+  --color-surface-hover: #E6ECF5;
+
+  /* Warm Gold Brand Accent (from FD/ON emblem) */
+  --color-accent: #E9A23B;
+
+  /* Crisp Midnight Ink & Muted Slate Secondary Text */
+  --color-foreground: #111729;
+  --color-muted-foreground: #474C5B;
+
+  /* Subtle Cool Slate Hairlines */
+  --color-border: #E2E7F0;
+  --color-border-subtle: #EBEEF5;
+
+  /* Semantic Functional Status Palette (Verified Green #43946C from reference image) */
+  --color-status-success: #43946C;
+  --color-status-success-subtle: #E9F5EE;
+  --color-status-warning: #B4690E;
+  --color-status-warning-subtle: #FEF6E7;
+  --color-status-danger: #B42318;
+  --color-status-danger-subtle: #FEF0EE;
+  --color-status-info: #2A4DD0;
+  --color-status-info-subtle: #E8EEF8;
+
+  /* Clean Apple / Material 3 Radius Scale */
+  --radius-xs: 0.375rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+
+  /* Smooth Motion Curves */
+  --ease-m3-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-m3-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-soft: cubic-bezier(0.2, 0, 0, 1);
 }
 
 :root {
-  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
-  --shadow-soft-xs: 0 1px 2px rgba(23, 63, 53, 0.04), 0 1px 1px rgba(32, 37, 34, 0.02);
-  --shadow-soft-sm: 0 2px 8px rgba(23, 63, 53, 0.05), 0 1px 2px rgba(32, 37, 34, 0.03);
-  --shadow-soft-md: 0 8px 24px rgba(23, 63, 53, 0.08), 0 2px 6px rgba(32, 37, 34, 0.04);
-  --shadow-soft-lg: 0 18px 44px rgba(23, 63, 53, 0.14), 0 4px 12px rgba(32, 37, 34, 0.06);
+  --socialeg-primary: var(--color-primary);
+  --socialeg-primary-hover: var(--color-primary-hover);
+  --socialeg-primary-subtle: var(--color-primary-subtle);
+  --socialeg-primary-subtle-hover: var(--color-primary-subtle-hover);
+  --socialeg-surface: var(--color-surface);
+  --socialeg-surface-secondary: var(--color-surface-secondary);
+  --socialeg-accent: var(--color-accent);
+  --socialeg-foreground: var(--color-foreground);
+  --socialeg-muted-foreground: var(--color-muted-foreground);
+  --socialeg-border: var(--color-border);
+
+  /* Soft Ambient Borderless Elevation */
+  --shadow-m3-1: 0 1px 2px rgba(17, 23, 41, 0.04), 0 1px 4px rgba(17, 23, 41, 0.03);
+  --shadow-m3-2: 0 6px 20px -2px rgba(13, 22, 39, 0.08), 0 2px 6px -1px rgba(42, 77, 208, 0.05);
+  --shadow-m3-3: 0 14px 36px -4px rgba(13, 22, 39, 0.13), 0 4px 12px -2px rgba(17, 23, 41, 0.06);
+  --shadow-m3-search: 0 1px 3px rgba(17, 23, 41, 0.06), 0 2px 8px rgba(17, 23, 41, 0.04);
+  --shadow-m3-search-hover: 0 4px 14px rgba(13, 22, 39, 0.08), 0 1px 3px rgba(17, 23, 41, 0.05);
+  --shadow-m3-search-focus: 0 4px 16px rgba(42, 77, 208, 0.14), 0 0 0 3px rgba(42, 77, 208, 0.14);
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: var(--color-ink-primary);
-    background-color: var(--color-surface-white);
+    color: var(--color-foreground);
+    background-color: var(--color-surface);
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
-  h1, h2, h3, .font-legal-serif {
+  h1, h2, h3, h4, .font-legal-serif {
     font-family: var(--font-serif);
+    color: var(--color-foreground);
+    letter-spacing: -0.025em;
   }
 
-  /* Universal iOS / macOS / Google soft transitions on all interactive controls */
   a,
   button,
   [role="tab"],
@@ -59,76 +103,197 @@
   select,
   textarea {
     transition-property: color, background-color, border-color, box-shadow, opacity, transform, text-decoration-color;
-    transition-duration: 220ms;
-    transition-timing-function: var(--ease-soft);
+    transition-duration: 200ms;
+    transition-timing-function: var(--ease-m3-standard);
   }
 
-  /* Soft underline reveal instead of jarring hard underline */
   a {
     text-underline-offset: 3px;
-    text-decoration-thickness: 1.25px;
-    text-decoration-color: rgba(23, 63, 53, 0.35);
+    text-decoration-thickness: 1px;
+    text-decoration-color: rgba(42, 77, 208, 0.35);
   }
 
   a:hover {
-    text-decoration-color: currentColor;
+    text-decoration-color: var(--color-brand-blue);
   }
 
-  /* Tactile Apple / macOS click press feedback */
-  button:not(:disabled):active,
-  [role="tab"]:active {
-    transform: scale(0.975);
-  }
-
-  /* Soft input & select hover + focus halo (macOS / NotebookLM style) */
   input:not([type="checkbox"]):not([type="radio"]),
   select,
   textarea {
-    border-color: #DFE4DF;
+    border-color: var(--color-border);
+    color: var(--color-foreground);
   }
 
   input:not([type="checkbox"]):not([type="radio"]):hover,
   select:hover,
   textarea:hover {
-    border-color: #C3CEC7;
+    border-color: #C5CFE0;
   }
 
   input:not([type="checkbox"]):not([type="radio"]):focus,
   select:focus,
   textarea:focus {
     outline: none;
-    border-color: rgba(23, 63, 53, 0.45);
-    box-shadow: 0 0 0 3.5px rgba(23, 63, 53, 0.11);
+    border-color: var(--color-brand-blue);
+    box-shadow: 0 0 0 3px rgba(42, 77, 208, 0.14);
   }
 
-  /* Accessible soft keyboard focus halo */
   *:focus-visible {
-    outline: 2px solid rgba(23, 63, 53, 0.65);
+    outline: 2px solid var(--color-brand-blue);
     outline-offset: 2px;
-    box-shadow: 0 0 0 4px rgba(23, 63, 53, 0.12);
-  }
-
-  /* Soften cards, panels, and bordered surfaces subtly across the whole app */
-  article.border,
-  section.border,
-  aside > div.border,
-  form.border {
-    border-color: #E3E7E2;
-    box-shadow: var(--shadow-soft-xs);
-    transition: border-color 240ms var(--ease-soft), box-shadow 260ms var(--ease-soft), background-color 240ms var(--ease-soft), transform 240ms var(--ease-soft);
-  }
-
-  article.border:hover {
-    border-color: #CCD6D0;
-    box-shadow: var(--shadow-soft-sm);
   }
 }
 
-/* Silky macOS / iOS / Google NotebookLM motion choreography */
+@layer components {
+  /* Borderless Cool Slate Card (#F1F4F9 — exact reference card surface) */
+  .g-card {
+    background-color: var(--color-surface-secondary);
+    border: none;
+    border-radius: 1.125rem;
+    transition: background-color 200ms var(--ease-m3-standard),
+      box-shadow 220ms var(--ease-m3-standard),
+      transform 200ms var(--ease-m3-standard);
+  }
+
+  /* Elevated Pure-White Borderless Card */
+  .g-card-elevated {
+    background-color: var(--color-surface);
+    border: none;
+    border-radius: 1.125rem;
+    box-shadow: var(--shadow-m3-1);
+    transition: background-color 200ms var(--ease-m3-standard),
+      box-shadow 220ms var(--ease-m3-standard),
+      transform 200ms var(--ease-m3-standard);
+  }
+
+  /* Interactive Borderless Card — #F1F4F9 resting, crisp white lift on hover */
+  .g-card-interactive {
+    background-color: var(--color-surface-secondary);
+    border: none;
+    border-radius: 1.125rem;
+    transition: background-color 200ms var(--ease-m3-standard),
+      box-shadow 220ms var(--ease-m3-standard),
+      transform 200ms var(--ease-m3-standard);
+  }
+
+  .g-card-interactive:hover {
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-m3-2);
+    transform: translateY(-2px);
+  }
+
+  .g-card-interactive:active {
+    transform: translateY(0) scale(0.995);
+    box-shadow: var(--shadow-m3-1);
+  }
+
+  .g-card-elevated-interactive {
+    background-color: var(--color-surface);
+    border: none;
+    border-radius: 1.125rem;
+    box-shadow: var(--shadow-m3-1);
+    transition: background-color 200ms var(--ease-m3-standard),
+      box-shadow 220ms var(--ease-m3-standard),
+      transform 200ms var(--ease-m3-standard);
+  }
+
+  .g-card-elevated-interactive:hover {
+    box-shadow: var(--shadow-m3-2);
+    transform: translateY(-2px);
+  }
+
+  .g-card-elevated-interactive:active {
+    transform: translateY(0) scale(0.995);
+    box-shadow: var(--shadow-m3-1);
+  }
+
+  /* Soft Borderless Row Hover */
+  .g-row {
+    border-radius: 0.75rem;
+    transition: background-color 180ms var(--ease-m3-standard),
+      transform 180ms var(--ease-m3-standard);
+  }
+
+  .g-row:hover {
+    background-color: var(--color-primary-subtle);
+  }
+
+  .g-row:active {
+    background-color: var(--color-primary-subtle-hover);
+    transform: scale(0.998);
+  }
+
+  /* Clean Search Surface */
+  .g-search-surface {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-m3-search);
+    transition: box-shadow 220ms var(--ease-m3-standard),
+      border-color 200ms var(--ease-m3-standard),
+      background-color 200ms var(--ease-m3-standard);
+  }
+
+  .g-search-surface:hover {
+    box-shadow: var(--shadow-m3-search-hover);
+  }
+
+  .g-search-surface:focus-within {
+    border-color: var(--color-brand-blue);
+    box-shadow: var(--shadow-m3-search-focus);
+  }
+
+  /* Primary Midnight Navy Action Button (#0D1627 from reference image) */
+  .g-btn-primary {
+    background-color: var(--color-primary);
+    color: #ffffff;
+    border-radius: 0.5rem;
+    transition: background-color 180ms var(--ease-m3-standard),
+      box-shadow 200ms var(--ease-m3-standard),
+      transform 160ms var(--ease-m3-standard);
+  }
+
+  .g-btn-primary:hover {
+    background-color: var(--color-primary-hover);
+    box-shadow: 0 3px 10px rgba(13, 22, 39, 0.22);
+    transform: translateY(-1px);
+  }
+
+  .g-btn-primary:active {
+    transform: translateY(0) scale(0.985);
+    box-shadow: none;
+  }
+
+  /* Tonal Soft Blue Button (#E8EEF8 bg + #2A4DD0 text) */
+  .g-btn-tonal {
+    background-color: var(--color-primary-subtle);
+    color: var(--color-brand-blue);
+    border-radius: 0.5rem;
+    transition: background-color 180ms var(--ease-m3-standard),
+      transform 160ms var(--ease-m3-standard);
+  }
+
+  .g-btn-tonal:hover {
+    background-color: var(--color-primary-subtle-hover);
+  }
+
+  .g-btn-tonal:active {
+    transform: scale(0.985);
+  }
+
+  /* Elevated Dropdown / Dialog Surface */
+  .g-menu {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 0.875rem;
+    box-shadow: var(--shadow-m3-3);
+  }
+}
+
+/* Smooth Reveal Animations */
 @keyframes softPageEnter {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.997);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
@@ -139,7 +304,7 @@
 @keyframes softPanelEnter {
   from {
     opacity: 0;
-    transform: translateY(5px);
+    transform: translateY(4px) scale(0.995);
   }
   to {
     opacity: 1;
@@ -159,7 +324,7 @@
 @keyframes softModalSheetEnter {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.965);
+    transform: translateY(8px) scale(0.98);
   }
   to {
     opacity: 1;
@@ -170,7 +335,7 @@
 @keyframes softDrawerEnter {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(-4px) scale(0.99);
   }
   to {
     opacity: 1;
@@ -179,38 +344,23 @@
 }
 
 .page-transition-enter {
-  animation: softPageEnter 340ms var(--ease-soft) backwards;
+  animation: softPageEnter 220ms var(--ease-m3-decelerate) backwards;
 }
 
 .panel-fade-enter {
-  animation: softPanelEnter 260ms var(--ease-soft) backwards;
+  animation: softPanelEnter 180ms var(--ease-m3-decelerate) backwards;
 }
 
 .modal-backdrop-enter {
-  animation: softBackdropEnter 220ms var(--ease-soft) backwards;
+  animation: softBackdropEnter 160ms var(--ease-m3-standard) backwards;
 }
 
 .modal-sheet-enter {
-  animation: softModalSheetEnter 300ms var(--ease-spring) backwards;
+  animation: softModalSheetEnter 200ms var(--ease-m3-decelerate) backwards;
 }
 
 .drawer-slide-enter {
-  animation: softDrawerEnter 240ms var(--ease-soft) backwards;
-}
-
-.soft-surface {
-  border-color: #E3E7E2;
-  box-shadow: var(--shadow-soft-sm);
-  transition: border-color 240ms var(--ease-soft), box-shadow 260ms var(--ease-soft), transform 240ms var(--ease-soft), background-color 220ms var(--ease-soft);
-}
-
-.soft-surface:hover {
-  border-color: #C9D4CE;
-  box-shadow: var(--shadow-soft-md);
-}
-
-.soft-link-press:active {
-  transform: scale(0.988);
+  animation: softDrawerEnter 180ms var(--ease-m3-decelerate) backwards;
 }
 
 .tabular-nums {
@@ -218,16 +368,15 @@
 }
 
 .legal-prose {
-  font-family: var(--font-serif);
-  line-height: 1.75;
-  color: #202522;
+  font-family: var(--font-sans);
+  line-height: 1.78;
+  color: var(--color-foreground);
 }
 
 .legal-prose p + p {
-  margin-top: 0.875rem;
+  margin-top: 0.9rem;
 }
 
-/* Respect user reduced-motion accessibility preference */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
