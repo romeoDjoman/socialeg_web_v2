@@ -443,6 +443,8 @@ export interface UserProfile {
   profileType: 'EMPLOYEUR_RH' | 'SALARIE_ASSURE' | 'JURISTE_AVOCAT' | 'ETUDIANT_CHERCHEUR';
   role: UserRole;
   emailVerified: boolean;
+  hasPassword?: boolean;
+  authProvider?: string;
   subscriptionStatus: SubscriptionStatus;
   subscriptionPlan?: SubscriptionPlanCode | null;
   subscriptionEndsAt?: string | null;
@@ -553,3 +555,52 @@ export interface AppNotification {
   isRead: boolean;
   createdAt: string;
 }
+
+export interface CmsPageSection {
+  heading: string;
+  body: string;
+  bullets?: string[];
+}
+
+export interface CmsPageRecord {
+  slug: string;
+  title: string;
+  eyebrow: string;
+  lead: string;
+  sections: CmsPageSection[];
+  updatedBy: string;
+  updatedAt?: string;
+}
+
+export interface HrToolConfigRecord {
+  slug: string;
+  indexCode: string;
+  title: string;
+  shortTitle: string;
+  tagline: string;
+  benefit: string;
+  legalRef: string;
+  ctaLabel: string;
+  audience: string;
+  mediaKey: string;
+  imageUrl?: string | null;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface HrRatesOverride {
+  smig?: number;
+  primeTransportExoneree?: number;
+  cnpsRetraitePlafond?: number;
+  cnpsPfAtPlafond?: number;
+  cnpsRetraiteSalarie?: number;
+  cnpsRetraiteEmployeur?: number;
+  cnpsPfEmployeur?: number;
+  fdfpEmployeur?: number;
+  cmuPartUnitaire?: number;
+  indemniteTaux1?: number;
+  indemniteTaux2?: number;
+  indemniteTaux3?: number;
+  congesJoursParMois?: number;
+}
+

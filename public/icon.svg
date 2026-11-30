@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0D1627"/>
-  <text x="230" y="346" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="290" font-weight="700" fill="#FFFFFF">s</text>
-  <circle cx="348" cy="316" r="32" fill="#E9A23B"/>
+  <rect width="512" height="512" rx="104" fill="#0B0D12"/>
+  <text x="192" y="376" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="286" font-weight="800" letter-spacing="-10" fill="#FFFFFF">sc</text>
+  <path d="M352 94 L424 84 L424 342 C424 364 432 374 450 377 L441 424 C386 429 352 402 352 346 Z" fill="#5B9BFF"/>
 </svg>

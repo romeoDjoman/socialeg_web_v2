@@ -23,6 +23,7 @@ import {
 } from '../components/LegalBadges';
 import { PremiumPaywall, ProBadge } from '../components/PremiumPaywall';
 import { OfficialExportButtons, ReaderSettingsControl } from '../components/ReaderSettingsControl';
+import { LegalRichText } from '../components/LegalRichText';
 import { computeWordDiff, formatFrenchDate, formatLegalCitation, resolveVersionAtDate } from '../lib/versionDiff';
 import type { LegalDomain, LegalStatus } from '../types/legal';
 
@@ -470,11 +471,7 @@ export function LegalTextPage({ initialTab }: { initialTab?: 'texte' | 'versions
                       {visibleSections.map((section, idx) => (
                         <section key={idx} className="space-y-3">
                           <h2 className="font-serif text-xl font-semibold text-foreground">{section.heading}</h2>
-                          {section.paragraphs.map((p, pIdx) => (
-                            <p key={pIdx} className="text-foreground">
-                              {p}
-                            </p>
-                          ))}
+                          <LegalRichText content={section.paragraphs} variant="legal" />
                         </section>
                       ))}
                     </div>

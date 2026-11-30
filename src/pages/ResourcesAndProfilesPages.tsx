@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BookOpen, Check, Copy, FileCheck2, FileText, Printer, Search } from 'lucide-react';
 import { Breadcrumbs } from '../components/LegalBadges';
+import { LegalRichText } from '../components/LegalRichText';
 import { PremiumPaywall, ProBadge } from '../components/PremiumPaywall';
 import { formatFrenchDate } from '../lib/versionDiff';
 import { useApp } from '../context/AppContext';
@@ -235,11 +236,7 @@ export function ResourcesPage({ section = 'all' }: { section?: 'all' | 'modeles'
             {visibleSections.map((sec, idx) => (
               <section key={idx} className="pt-5 first:pt-0 border-t first:border-t-0 border-border-subtle">
                 <h2 className="font-serif text-xl font-semibold text-foreground mb-3">{sec.heading}</h2>
-                <ul className="list-disc pl-5 space-y-2 text-sm text-foreground leading-relaxed">
-                  {sec.items.map((item, i) => (
-                    <li key={i}>{item}</li>
-                  ))}
-                </ul>
+                <LegalRichText content={sec.items} variant="resource" detectSubheadings />
               </section>
             ))}
             {locked && (

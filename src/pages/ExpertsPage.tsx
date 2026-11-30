@@ -159,7 +159,7 @@ export function ExpertsPage() {
                 type="button"
                 onClick={() => setSpecialityFilter('ALL')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium ${
-                  specialityFilter === 'ALL' ? 'bg-[#0D1627] text-white' : 'bg-white text-[#474C5B]'
+                  specialityFilter === 'ALL' ? 'bg-primary text-white' : 'bg-white text-[#474C5B]'
                 }`}
               >
                 Toutes spécialités
@@ -170,7 +170,7 @@ export function ExpertsPage() {
                   type="button"
                   onClick={() => setSpecialityFilter(spec)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium ${
-                    specialityFilter === spec ? 'bg-[#0D1627] text-white' : 'bg-white text-[#474C5B]'
+                    specialityFilter === spec ? 'bg-primary text-white' : 'bg-white text-[#474C5B]'
                   }`}
                 >
                   {spec}
@@ -187,7 +187,7 @@ export function ExpertsPage() {
               >
                 <div>
                   <div className="flex items-start gap-4 mb-4">
-                    <div className="w-14 h-14 rounded-2xl bg-[#0D1627] text-white flex items-center justify-center font-semibold text-lg shrink-0">
+                    <div className="w-14 h-14 rounded-2xl bg-primary text-white flex items-center justify-center font-semibold text-lg shrink-0">
                       {expert.fullName
                         .split(' ')
                         .map((s) => s[0])

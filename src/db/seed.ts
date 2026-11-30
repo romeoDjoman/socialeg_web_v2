@@ -18,10 +18,21 @@ import {
   newsArticles,
   notifications,
   officialSources,
+  cmsPages,
+  hrToolConfigs,
   practicalResources,
   siteSettings,
+  subscriptionPlans,
   topicDossiers,
+  users,
 } from './schema.ts';
+import { PREAUTHORIZED_TEAM_ACCOUNTS } from '../lib/passwordAuth.ts';
+import {
+  DEFAULT_CMS_PAGES,
+  DEFAULT_CMS_SITE_SETTINGS,
+  DEFAULT_HR_TOOL_CONFIGS,
+  DEFAULT_SUBSCRIPTION_PLANS,
+} from '../data/cmsDefaults.ts';
 import { LEGAL_CODES } from '../data/codesData.ts';
 import { LEGAL_DOCUMENTS } from '../data/legislationData.ts';
 import {
@@ -42,7 +53,7 @@ import {
 } from '../data/editorialExtrasData.ts';
 import { GLOSSARY_ENTRIES, OFFICIAL_SOURCES } from '../data/sources.ts';
 
-const CORPUS_DATA_VERSION = 'socialeg_data_2026_11_29_v3';
+const CORPUS_DATA_VERSION = 'socialeg_data_2026_11_30_v4';
 
 const LEGACY_DEMO_DOC_IDS = [
   'doc-decret-2019-637',
@@ -119,8 +130,120 @@ function chunkArray<T>(items: T[], size: number): T[][] {
   return chunks;
 }
 
+async function ensurePreauthorizedTeamAccounts(): Promise<void> {
+  const entries = Object.values(PREAUTHORIZED_TEAM_ACCOUNTS);
+  for (const account of entries) {
+    const existing = await db
+      .select({
+        id: users.id,
+        role: users.role,
+        isActive: users.isActive,
+        passwordHash: users.passwordHash,
+      })
+      .from(users)
+      .where(sql`lower(${users.email}) = ${account.email}`)
+      .limit(1);
+
+    if (existing.length === 0) {
+      const slug = account.email.split('@')[0].replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+      await db
+        .insert(users)
+        .values({
+          uid: `team-${slug}`,
+          email: account.email,
+          name: account.name,
+          organization: account.organization,
+          profileType: account.profileType,
+          role: account.role,
+          emailVerified: true,
+          isActive: true,
+          passwordHash: null,
+          mustSetPassword: true,
+          authProvider: 'EMAIL',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .onConflictDoNothing();
+    } else {
+      const current = existing[0];
+      const updates: Record<string, unknown> = {};
+      if (current.role !== 'SUPER_ADMIN') updates.role = 'SUPER_ADMIN';
+      if (!current.isActive) updates.isActive = true;
+      if (!current.passwordHash) updates.mustSetPassword = true;
+      if (Object.keys(updates).length > 0) {
+        updates.updatedAt = new Date();
+        await db.update(users).set(updates).where(eq(users.id, current.id));
+      }
+    }
+  }
+}
+
+async function ensureCmsDefaultsSeeded(): Promise<void> {
+  for (const plan of DEFAULT_SUBSCRIPTION_PLANS) {
+    await db
+      .insert(subscriptionPlans)
+      .values({
+        code: plan.code,
+        name: plan.name,
+        tagline: plan.tagline,
+        billingCycle: plan.billingCycle,
+        durationDays: plan.durationDays,
+        priceXof: plan.priceXof,
+        priceEurCents: plan.priceEurCents,
+        priceEurDisplay: plan.priceEurDisplay,
+        badge: plan.badge,
+        features: plan.features,
+        isActive: plan.isActive,
+        sortOrder: plan.sortOrder,
+      })
+      .onConflictDoNothing();
+  }
+
+  for (const page of DEFAULT_CMS_PAGES) {
+    await db
+      .insert(cmsPages)
+      .values({
+        slug: page.slug,
+        title: page.title,
+        eyebrow: page.eyebrow,
+        lead: page.lead,
+        sections: page.sections,
+        updatedBy: page.updatedBy,
+      })
+      .onConflictDoNothing();
+  }
+
+  for (const tool of DEFAULT_HR_TOOL_CONFIGS) {
+    await db
+      .insert(hrToolConfigs)
+      .values({
+        slug: tool.slug,
+        indexCode: tool.indexCode,
+        title: tool.title,
+        shortTitle: tool.shortTitle,
+        tagline: tool.tagline,
+        benefit: tool.benefit,
+        legalRef: tool.legalRef,
+        ctaLabel: tool.ctaLabel,
+        audience: tool.audience,
+        mediaKey: tool.mediaKey,
+        imageUrl: tool.imageUrl || null,
+        isActive: tool.isActive,
+        sortOrder: tool.sortOrder,
+      })
+      .onConflictDoNothing();
+  }
+
+  for (const setting of DEFAULT_CMS_SITE_SETTINGS) {
+    await db.insert(siteSettings).values(setting).onConflictDoNothing();
+  }
+}
+
 async function runSeed(forceCheckAll = false): Promise<void> {
   try {
+    await ensurePreauthorizedTeamAccounts();
+    await ensureCmsDefaultsSeeded();
+
     if (!forceCheckAll) {
       const [{ total }] = await db.select({ total: count() }).from(legalCodes);
       const [versionRow] = await db

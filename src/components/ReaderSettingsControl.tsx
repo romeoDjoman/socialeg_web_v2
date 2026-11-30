@@ -63,7 +63,7 @@ export function ReaderSettingsControl({ className = '' }: { className?: string }
             onClick={() => setReadingTheme(t.id)}
             className={`inline-flex items-center gap-1 px-2 py-1 rounded-md font-medium transition ${
               readingTheme === t.id
-                ? 'bg-[#0D1627] text-white'
+                ? 'bg-primary text-white'
                 : 'text-[#474C5B] hover:bg-[#F1F4F9]'
             }`}
           >
@@ -252,7 +252,7 @@ export function OfficialExportButtons({
         type="button"
         disabled={busy !== null}
         onClick={() => runExport('pdf', pdfUrl)}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0D1627] text-white hover:bg-[#1C2B47] text-xs font-semibold disabled:opacity-60"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-white hover:bg-primary-hover text-xs font-semibold disabled:opacity-60"
       >
         <FileDown className="w-3.5 h-3.5 text-[#E9A23B]" />
         <span>{busy === 'pdf' ? 'Génération PDF…' : hasProAccess ? 'Export PDF officiel' : 'Export PDF (Pro)'}</span>

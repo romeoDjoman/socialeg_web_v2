@@ -1,8 +1,9 @@
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from './src/db/index.ts';
 import { FEATURES } from './src/config/features.ts';
@@ -13,6 +14,7 @@ import {
   errorReports,
   experts,
   magazines,
+  newsletterSubscribers,
   notifications,
   userAlerts,
   userBookmarks,
@@ -25,10 +27,12 @@ import {
   createNotificationRecord,
   getAllAnalyses,
   getAllCategories,
+  getAllCmsPages,
   getAllCollectiveAgreements,
   getAllCourtDecisions,
   getAllExperts,
   getAllGlossaryEntries,
+  getAllHrToolConfigs,
   getAllInternationalInstruments,
   getAllLegalCodesWithArticles,
   getAllLegalDocuments,
@@ -45,6 +49,7 @@ import {
   toggleUserBookmark,
   writeAuditLog,
 } from './src/db/repository.ts';
+import { isModuleEnabled } from './src/data/cmsDefaults.ts';
 import { ensureDatabaseSeeded } from './src/db/seed.ts';
 import { adminAuth } from './src/lib/firebase-admin.ts';
 import { searchLegalCorpus } from './src/lib/searchEngine.ts';
@@ -53,12 +58,30 @@ import {
   optionalAuth,
   requireAuth,
   serializeUserProfile,
+  SUPER_ADMIN_EMAILS,
   type AuthRequest,
+  type DbUserRecord,
 } from './src/middleware/auth.ts';
+import {
+  clearSessionCookie,
+  getPreauthorizedAccount,
+  hashPassword,
+  isAllowedMutationOrigin,
+  isValidEmailFormat,
+  normalizeEmail,
+  readCookie,
+  SESSION_COOKIE_NAME,
+  setSessionCookie,
+  signSessionToken,
+  validatePasswordStrength,
+  verifyPassword,
+  verifySessionToken,
+} from './src/lib/passwordAuth.ts';
 import adminRoutes from './src/routes/adminRoutes.ts';
 import {
   createCinetPaySubscriptionCheckout,
   createStripeSubscriptionCheckout,
+  getActiveSubscriptionPlansFromDb,
   getPaymentGatewaysStatus,
   handleStripeWebhookEvent,
   revokeUserSubscription,
@@ -90,6 +113,24 @@ function apiRateLimiter(req: express.Request, res: express.Response, next: expre
   entry.count += 1;
   if (entry.count > 300) {
     return res.status(429).json({ error: 'Trop de requêtes. Veuillez réessayer dans une minute.' });
+  }
+  return next();
+}
+
+const authRateHits = new Map<string, { count: number; resetAt: number }>();
+function authRateLimiter(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const key = req.ip || 'local';
+  const now = Date.now();
+  const entry = authRateHits.get(key);
+  if (!entry || entry.resetAt < now) {
+    authRateHits.set(key, { count: 1, resetAt: now + 15 * 60_000 });
+    return next();
+  }
+  entry.count += 1;
+  if (entry.count > 30) {
+    return res.status(429).json({
+      error: 'Trop de tentatives de connexion. Veuillez patienter quelques minutes avant de réessayer.',
+    });
   }
   return next();
 }
@@ -221,6 +262,9 @@ async function startServer() {
         analysesList,
         magazinesList,
         publicNotifications,
+        activePlans,
+        cmsPagesList,
+        hrToolsList,
       ] = await Promise.all([
         getAllLegalCodesWithArticles(),
         getAllLegalDocuments(false),
@@ -238,6 +282,9 @@ async function startServer() {
         getAllAnalyses(false),
         getAllMagazines(false),
         getUserNotifications(undefined),
+        getActiveSubscriptionPlansFromDb(),
+        getAllCmsPages(),
+        getAllHrToolConfigs(false),
       ]);
 
       res.json({
@@ -257,7 +304,9 @@ async function startServer() {
         analyses: analysesList,
         magazines: magazinesList,
         notifications: publicNotifications,
-        plans: SUBSCRIPTION_PLANS,
+        plans: activePlans.length > 0 ? activePlans : SUBSCRIPTION_PLANS,
+        cmsPages: cmsPagesList,
+        hrTools: hrToolsList,
         paymentGatewaysStatus: getPaymentGatewaysStatus(),
       });
     } catch (error: any) {
@@ -696,28 +745,592 @@ async function startServer() {
     }
   });
 
+  const newsletterSubscribeSchema = z.object({
+    email: z.string().trim().email().max(180),
+    source: z.string().trim().max(40).optional(),
+  });
+
+  app.post('/api/v1/newsletter/subscribe', optionalAuth, async (req: AuthRequest, res) => {
+    const parsed = newsletterSubscribeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'Veuillez saisir une adresse e-mail valide.',
+      });
+    }
+    const email = parsed.data.email.toLowerCase();
+    const source = parsed.data.source || 'footer';
+    try {
+      await ensureDatabaseSeeded();
+      const [existing] = await db
+        .select()
+        .from(newsletterSubscribers)
+        .where(eq(newsletterSubscribers.email, email))
+        .limit(1);
+
+      if (existing) {
+        if (existing.status !== 'ACTIF') {
+          await db
+            .update(newsletterSubscribers)
+            .set({ status: 'ACTIF', subscribedAt: new Date() })
+            .where(eq(newsletterSubscribers.id, existing.id));
+          return res.status(200).json({
+            ok: true,
+            alreadySubscribed: false,
+            message: 'Votre abonnement à la newsletter a été réactivé.',
+          });
+        }
+        return res.status(200).json({
+          ok: true,
+          alreadySubscribed: true,
+          message: 'Cette adresse est déjà inscrite à notre newsletter.',
+        });
+      }
+
+      const [created] = await db
+        .insert(newsletterSubscribers)
+        .values({
+          id: `nl-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+          email,
+          source,
+          status: 'ACTIF',
+        })
+        .returning();
+
+      await writeAuditLog({
+        actor: req.dbUser?.name || email,
+        actorUid: req.dbUser?.uid || null,
+        role: req.dbUser?.role || 'UTILISATEUR',
+        action: 'INSCRIPTION_NEWSLETTER',
+        resourceType: 'newsletter_subscribers',
+        target: created.email,
+        details: `Source: ${created.source}`,
+      });
+
+      return res.status(201).json({
+        ok: true,
+        alreadySubscribed: false,
+        message: 'Inscription confirmée. Merci !',
+      });
+    } catch (error: any) {
+      return res.status(500).json({ error: error.message || 'Impossible d’enregistrer votre inscription.' });
+    }
+  });
+
+  // ---------- EMAIL & PASSWORD AUTHENTICATION (/api/v1/auth/*) ----------
+
+  async function buildAuthenticatedUserBundle(dbUser: DbUserRecord) {
+    const [workspace, userAppointments, billing, userNotifications] = await Promise.all([
+      getUserWorkspace(dbUser.uid),
+      getUserAppointments(dbUser.uid),
+      getUserSubscriptionsAndPayments(dbUser.uid),
+      getUserNotifications(dbUser.uid),
+    ]);
+    return {
+      profile: serializeUserProfile(dbUser),
+      workspace,
+      appointments: userAppointments,
+      subscriptions: billing.subscriptions,
+      payments: billing.payments,
+      notifications: userNotifications,
+    };
+  }
+
+  app.post('/api/v1/auth/check-email', authRateLimiter, async (req, res) => {
+    try {
+      await ensureDatabaseSeeded();
+      const rawEmail = typeof req.body?.email === 'string' ? req.body.email : '';
+      const email = normalizeEmail(rawEmail);
+      if (!isValidEmailFormat(email)) {
+        return res.json({ requiresPasswordSetup: false });
+      }
+
+      const preauth = getPreauthorizedAccount(email);
+      const existingRows = await db
+        .select()
+        .from(users)
+        .where(sql`lower(${users.email}) = ${email}`)
+        .limit(1);
+      const existing = existingRows[0];
+
+      if (
+        (existing && existing.isActive && !existing.passwordHash && (existing.mustSetPassword || Boolean(preauth))) ||
+        (!existing && Boolean(preauth))
+      ) {
+        return res.json({
+          requiresPasswordSetup: true,
+          email,
+          suggestedName: existing?.name || preauth?.name || '',
+        });
+      }
+
+      return res.json({ requiresPasswordSetup: false });
+    } catch (error: any) {
+      console.error('[Auth check-email error]:', error);
+      return res.status(500).json({ error: 'Impossible de vérifier cette adresse courriel.' });
+    }
+  });
+
+  app.post('/api/v1/auth/setup-password', authRateLimiter, async (req, res) => {
+    try {
+      await ensureDatabaseSeeded();
+      const rawEmail = typeof req.body?.email === 'string' ? req.body.email : '';
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      const providedName = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+
+      const email = normalizeEmail(rawEmail);
+      if (!isValidEmailFormat(email)) {
+        return res.status(400).json({ error: 'Veuillez saisir une adresse courriel valide.' });
+      }
+
+      const pwdCheck = validatePasswordStrength(password);
+      if (!pwdCheck.valid) {
+        return res.status(400).json({ error: pwdCheck.message });
+      }
+
+      const preauth = getPreauthorizedAccount(email);
+      const existingRows = await db
+        .select()
+        .from(users)
+        .where(sql`lower(${users.email}) = ${email}`)
+        .limit(1);
+      const existing = existingRows[0];
+      const hashed = hashPassword(password);
+
+      let activatedUser: DbUserRecord | null = null;
+
+      if (existing) {
+        if (!existing.isActive) {
+          return res.status(403).json({ error: 'Ce compte a été désactivé par un administrateur.' });
+        }
+        if (existing.passwordHash) {
+          return res.status(409).json({
+            error: 'Un mot de passe a déjà été configuré pour ce compte. Veuillez vous connecter normalement.',
+          });
+        }
+        if (!existing.mustSetPassword && !preauth) {
+          return res.status(403).json({
+            error: 'La configuration initiale du mot de passe n’est pas autorisée pour ce compte.',
+          });
+        }
+
+        const nextName = providedName.length >= 2 && providedName.length <= 160 ? providedName : existing.name;
+        const nextProvider = existing.authProvider === 'GOOGLE' ? 'HYBRID' : 'EMAIL';
+
+        const updatedRows = await db
+          .update(users)
+          .set({
+            name: nextName,
+            passwordHash: hashed,
+            mustSetPassword: false,
+            emailVerified: true,
+            authProvider: nextProvider,
+            role: preauth ? 'SUPER_ADMIN' : existing.role,
+            isActive: true,
+            lastLoginAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .where(and(eq(users.id, existing.id), isNull(users.passwordHash)))
+          .returning();
+
+        if (updatedRows.length === 0) {
+          return res.status(409).json({
+            error: 'Un mot de passe a déjà été défini pour ce compte. Veuillez vous connecter.',
+          });
+        }
+
+        activatedUser = {
+          ...updatedRows[0],
+          role: updatedRows[0].role as DbUserRecord['role'],
+        };
+      } else if (preauth) {
+        const nextName = providedName.length >= 2 && providedName.length <= 160 ? providedName : preauth.name;
+        const [inserted] = await db
+          .insert(users)
+          .values({
+            uid: `team-${crypto.randomUUID()}`,
+            email,
+            name: nextName,
+            organization: preauth.organization,
+            profileType: preauth.profileType,
+            role: preauth.role,
+            emailVerified: true,
+            isActive: true,
+            passwordHash: hashed,
+            mustSetPassword: false,
+            authProvider: 'EMAIL',
+            lastLoginAt: new Date(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .returning();
+
+        activatedUser = {
+          ...inserted,
+          role: inserted.role as DbUserRecord['role'],
+        };
+      } else {
+        return res.status(403).json({
+          error: 'Cette adresse n’est pas éligible à la création initiale de mot de passe.',
+        });
+      }
+
+      const token = signSessionToken(activatedUser.uid, activatedUser.email);
+      setSessionCookie(req, res, token);
+
+      await writeAuditLog({
+        actor: activatedUser.name,
+        actorUid: activatedUser.uid,
+        role: activatedUser.role,
+        action: 'PREAUTH_PASSWORD_CREATED',
+        resourceType: 'users',
+        target: activatedUser.email,
+        details: 'Mot de passe initial défini lors de la première connexion.',
+      });
+
+      const bundle = await buildAuthenticatedUserBundle(activatedUser);
+      return res.json({ token, ...bundle });
+    } catch (error: any) {
+      console.error('[Auth setup-password error]:', error);
+      return res.status(500).json({ error: 'Impossible de définir votre mot de passe.' });
+    }
+  });
+
+  app.post('/api/v1/auth/register', authRateLimiter, async (req, res) => {
+    try {
+      await ensureDatabaseSeeded();
+      const schema = z.object({
+        name: z.string().trim().min(2, 'Veuillez indiquer votre nom complet.').max(160),
+        email: z.string().trim().email('Adresse courriel invalide.').max(254),
+        password: z.string().min(8).max(128),
+        organization: z.string().trim().max(200).optional().or(z.literal('')),
+        profileType: z
+          .enum(['EMPLOYEUR_RH', 'SALARIE_ASSURE', 'JURISTE_AVOCAT', 'ETUDIANT_CHERCHEUR'])
+          .optional(),
+      });
+
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Informations d’inscription invalides.',
+        });
+      }
+
+      const pwdCheck = validatePasswordStrength(parsed.data.password);
+      if (!pwdCheck.valid) {
+        return res.status(400).json({ error: pwdCheck.message });
+      }
+
+      const email = normalizeEmail(parsed.data.email);
+      const preauth = getPreauthorizedAccount(email);
+      const existingRows = await db
+        .select()
+        .from(users)
+        .where(sql`lower(${users.email}) = ${email}`)
+        .limit(1);
+      const existing = existingRows[0];
+      const hashed = hashPassword(parsed.data.password);
+
+      if (existing) {
+        // Seamless activation if a pre-authorized team member uses the registration form on first visit
+        if (existing.isActive && !existing.passwordHash && (existing.mustSetPassword || Boolean(preauth))) {
+          const updatedRows = await db
+            .update(users)
+            .set({
+              name: parsed.data.name || existing.name,
+              organization: parsed.data.organization || existing.organization,
+              profileType: parsed.data.profileType || existing.profileType,
+              passwordHash: hashed,
+              mustSetPassword: false,
+              emailVerified: true,
+              authProvider: existing.authProvider === 'GOOGLE' ? 'HYBRID' : 'EMAIL',
+              role: preauth ? 'SUPER_ADMIN' : existing.role,
+              lastLoginAt: new Date(),
+              updatedAt: new Date(),
+            })
+            .where(and(eq(users.id, existing.id), isNull(users.passwordHash)))
+            .returning();
+
+          if (updatedRows.length > 0) {
+            const activated: DbUserRecord = {
+              ...updatedRows[0],
+              role: updatedRows[0].role as DbUserRecord['role'],
+            };
+            const token = signSessionToken(activated.uid, activated.email);
+            setSessionCookie(req, res, token);
+            const bundle = await buildAuthenticatedUserBundle(activated);
+            return res.status(201).json({ token, ...bundle });
+          }
+        }
+
+        if (!existing.passwordHash && existing.authProvider === 'GOOGLE') {
+          return res.status(409).json({
+            error:
+              'Un compte Google existe déjà avec cette adresse. Connectez-vous avec Google puis définissez un mot de passe dans votre espace personnel.',
+          });
+        }
+        return res.status(409).json({
+          error: 'Un compte existe déjà avec cette adresse courriel. Veuillez vous connecter.',
+        });
+      }
+
+      const isSuperAdmin = SUPER_ADMIN_EMAILS.has(email);
+      const [created] = await db
+        .insert(users)
+        .values({
+          uid: `usr-${crypto.randomUUID()}`,
+          email,
+          name: parsed.data.name,
+          organization: parsed.data.organization || preauth?.organization || null,
+          profileType: parsed.data.profileType || (isSuperAdmin ? 'JURISTE_AVOCAT' : 'EMPLOYEUR_RH'),
+          role: isSuperAdmin ? 'SUPER_ADMIN' : 'UTILISATEUR',
+          emailVerified: isSuperAdmin,
+          isActive: true,
+          passwordHash: hashed,
+          mustSetPassword: false,
+          authProvider: 'EMAIL',
+          lastLoginAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .returning();
+
+      const dbUser: DbUserRecord = {
+        ...created,
+        role: created.role as DbUserRecord['role'],
+      };
+
+      const token = signSessionToken(dbUser.uid, dbUser.email);
+      setSessionCookie(req, res, token);
+
+      await writeAuditLog({
+        actor: dbUser.name,
+        actorUid: dbUser.uid,
+        role: dbUser.role,
+        action: 'USER_REGISTER',
+        resourceType: 'users',
+        target: dbUser.email,
+        details: 'Création de compte par adresse courriel et mot de passe.',
+      });
+
+      await createNotificationRecord({
+        userUid: dbUser.uid,
+        title: `Bienvenue sur Socialeg, ${dbUser.name.split(' ')[0]} !`,
+        body: 'Votre espace personnel est actif : enregistrez vos articles favoris, configurez vos alertes juridiques et utilisez nos simulateurs RH conformes aux barèmes ivoiriens.',
+        category: 'SYSTEME',
+        linkPath: '/outils',
+      });
+
+      const bundle = await buildAuthenticatedUserBundle(dbUser);
+      return res.status(201).json({ token, ...bundle });
+    } catch (error: any) {
+      console.error('[Auth register error]:', error);
+      return res.status(500).json({ error: 'Impossible de finaliser la création du compte.' });
+    }
+  });
+
+  app.post('/api/v1/auth/login', authRateLimiter, async (req, res) => {
+    try {
+      await ensureDatabaseSeeded();
+      const rawEmail = typeof req.body?.email === 'string' ? req.body.email : '';
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      const email = normalizeEmail(rawEmail);
+
+      if (!isValidEmailFormat(email)) {
+        return res.status(400).json({ error: 'Veuillez saisir une adresse courriel valide.' });
+      }
+
+      const preauth = getPreauthorizedAccount(email);
+      const existingRows = await db
+        .select()
+        .from(users)
+        .where(sql`lower(${users.email}) = ${email}`)
+        .limit(1);
+      const existing = existingRows[0];
+
+      // First-login password creation flow for pre-authorized accounts (Paul, Emmanuel, Roméo, etc.)
+      if (
+        (existing && existing.isActive && !existing.passwordHash && (existing.mustSetPassword || Boolean(preauth))) ||
+        (!existing && Boolean(preauth))
+      ) {
+        return res.json({
+          requiresPasswordSetup: true,
+          email,
+          suggestedName: existing?.name || preauth?.name || '',
+        });
+      }
+
+      if (!password) {
+        return res.status(400).json({ error: 'Veuillez saisir votre mot de passe.' });
+      }
+
+      if (!existing) {
+        return res.status(401).json({ error: 'Adresse courriel ou mot de passe incorrect.' });
+      }
+
+      if (!existing.passwordHash) {
+        return res.status(401).json({
+          error:
+            'Ce compte est rattaché à Google Sign-In et ne possède pas encore de mot de passe. Connectez-vous avec Google.',
+        });
+      }
+
+      if (!verifyPassword(password, existing.passwordHash)) {
+        return res.status(401).json({ error: 'Adresse courriel ou mot de passe incorrect.' });
+      }
+
+      if (!existing.isActive) {
+        return res.status(403).json({ error: 'Votre compte a été désactivé par un administrateur.' });
+      }
+
+      const shouldPromote = SUPER_ADMIN_EMAILS.has(email) && existing.role !== 'SUPER_ADMIN';
+      const [updated] = await db
+        .update(users)
+        .set({
+          lastLoginAt: new Date(),
+          updatedAt: new Date(),
+          ...(shouldPromote ? { role: 'SUPER_ADMIN' } : {}),
+        })
+        .where(eq(users.id, existing.id))
+        .returning();
+
+      const dbUser: DbUserRecord = {
+        ...updated,
+        role: updated.role as DbUserRecord['role'],
+      };
+
+      const token = signSessionToken(dbUser.uid, dbUser.email);
+      setSessionCookie(req, res, token);
+
+      const bundle = await buildAuthenticatedUserBundle(dbUser);
+      return res.json({ token, ...bundle });
+    } catch (error: any) {
+      console.error('[Auth login error]:', error);
+      return res.status(500).json({ error: 'Impossible de vous connecter pour le moment.' });
+    }
+  });
+
+  app.get('/api/v1/auth/session', async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      const cookieToken = readCookie(req, SESSION_COOKIE_NAME);
+      if (!cookieToken) {
+        return res.json({ authenticated: false });
+      }
+
+      const payload = verifySessionToken(cookieToken);
+      if (!payload) {
+        clearSessionCookie(req, res);
+        return res.json({ authenticated: false });
+      }
+
+      const rows = await db.select().from(users).where(eq(users.uid, payload.uid)).limit(1);
+      const found = rows[0];
+      if (!found || !found.isActive || normalizeEmail(found.email) !== normalizeEmail(payload.email)) {
+        clearSessionCookie(req, res);
+        return res.json({ authenticated: false });
+      }
+
+      const dbUser: DbUserRecord = {
+        ...found,
+        role: found.role as DbUserRecord['role'],
+      };
+
+      const freshToken = signSessionToken(dbUser.uid, dbUser.email);
+      setSessionCookie(req, res, freshToken);
+
+      await ensureDatabaseSeeded();
+      const bundle = await buildAuthenticatedUserBundle(dbUser);
+      return res.json({ authenticated: true, token: freshToken, ...bundle });
+    } catch (error: any) {
+      console.error('[Auth session restore error]:', error);
+      return res.json({ authenticated: false });
+    }
+  });
+
+  app.post('/api/v1/auth/logout', (req, res) => {
+    if (!isAllowedMutationOrigin(req)) {
+      return res.status(403).json({ error: 'Origine de requête non autorisée.' });
+    }
+    clearSessionCookie(req, res);
+    return res.json({ ok: true });
+  });
+
   // ---------- AUTHENTICATED USER PERSONAL SPACE (/api/v1/me/*) ----------
 
   app.get('/api/v1/me', requireAuth, async (req: AuthRequest, res) => {
     try {
       res.setHeader('Cache-Control', 'no-store');
       await ensureDatabaseSeeded();
-      const [workspace, userAppointments, billing, userNotifications] = await Promise.all([
-        getUserWorkspace(req.dbUser!.uid),
-        getUserAppointments(req.dbUser!.uid),
-        getUserSubscriptionsAndPayments(req.dbUser!.uid),
-        getUserNotifications(req.dbUser!.uid),
-      ]);
-      res.json({
-        profile: serializeUserProfile(req.dbUser!),
-        workspace,
-        appointments: userAppointments,
-        subscriptions: billing.subscriptions,
-        payments: billing.payments,
-        notifications: userNotifications,
-      });
+      const bundle = await buildAuthenticatedUserBundle(req.dbUser!);
+      res.json(bundle);
     } catch (error: any) {
       res.status(500).json({ error: error.message || 'Impossible de charger votre espace personnel.' });
+    }
+  });
+
+  app.post('/api/v1/me/change-password', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+      const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+      const pwdCheck = validatePasswordStrength(newPassword);
+      if (!pwdCheck.valid) {
+        return res.status(400).json({ error: pwdCheck.message });
+      }
+
+      const [current] = await db
+        .select()
+        .from(users)
+        .where(eq(users.uid, req.dbUser!.uid))
+        .limit(1);
+
+      if (!current) {
+        return res.status(404).json({ error: 'Utilisateur introuvable.' });
+      }
+
+      if (current.passwordHash) {
+        if (!currentPassword) {
+          return res.status(400).json({ error: 'Veuillez saisir votre mot de passe actuel.' });
+        }
+        if (!verifyPassword(currentPassword, current.passwordHash)) {
+          return res.status(400).json({ error: 'Le mot de passe actuel est incorrect.' });
+        }
+      }
+
+      const nextProvider = current.authProvider === 'GOOGLE' ? 'HYBRID' : current.authProvider || 'EMAIL';
+      const [updated] = await db
+        .update(users)
+        .set({
+          passwordHash: hashPassword(newPassword),
+          mustSetPassword: false,
+          authProvider: nextProvider,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, current.id))
+        .returning();
+
+      await writeAuditLog({
+        actor: updated.name,
+        actorUid: updated.uid,
+        role: updated.role,
+        action: 'PASSWORD_UPDATED',
+        resourceType: 'users',
+        target: updated.email,
+        details: current.passwordHash
+          ? 'Mot de passe modifié depuis l’espace personnel.'
+          : 'Mot de passe ajouté à un compte Google existant.',
+      });
+
+      return res.json({
+        ok: true,
+        profile: serializeUserProfile({
+          ...updated,
+          role: updated.role as DbUserRecord['role'],
+        }),
+      });
+    } catch (error: any) {
+      console.error('[Change password error]:', error);
+      return res.status(500).json({ error: 'Impossible de mettre à jour le mot de passe.' });
     }
   });
 
@@ -794,27 +1407,34 @@ async function startServer() {
         details: 'Compte supprimé définitivement par l’utilisateur (PostgreSQL + Firebase Auth).',
       });
 
+      clearSessionCookie(req, res);
       return res.json({ ok: true });
     } catch (error: any) {
       return res.status(500).json({ error: error.message || 'Impossible de supprimer le compte.' });
     }
   });
 
-  // User Notifications read tracking
+  // User Notifications read / unread tracking
   app.post('/api/v1/me/notifications/read', requireAuth, async (req: AuthRequest, res) => {
     try {
       const uid = req.dbUser!.uid;
       const notificationId = typeof req.body?.notificationId === 'string' ? req.body.notificationId : null;
+      const markAsRead = req.body?.read !== false;
       const list = await db.select().from(notifications);
 
       for (const row of list) {
         if (notificationId && row.id !== notificationId) continue;
         if (row.userUid && row.userUid !== uid) continue;
         const current = Array.isArray(row.readByUids) ? row.readByUids : [];
-        if (!current.includes(uid)) {
+        if (markAsRead && !current.includes(uid)) {
           await db
             .update(notifications)
             .set({ readByUids: [...current, uid] })
+            .where(eq(notifications.id, row.id));
+        } else if (!markAsRead && current.includes(uid)) {
+          await db
+            .update(notifications)
+            .set({ readByUids: current.filter((id) => id !== uid) })
             .where(eq(notifications.id, row.id));
         }
       }
@@ -826,9 +1446,33 @@ async function startServer() {
     }
   });
 
-  // Expert Appointments (guarded by FEATURES.EXPERTS_ENABLED)
+  // Delete a personal targeted notification owned by the authenticated user
+  app.delete('/api/v1/me/notifications/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const uid = req.dbUser!.uid;
+      const id = String(req.params.id || '');
+      const [existing] = await db
+        .select()
+        .from(notifications)
+        .where(and(eq(notifications.id, id), eq(notifications.userUid, uid)))
+        .limit(1);
+
+      if (!existing) {
+        return res.status(404).json({ error: 'Seules vos notifications personnelles peuvent être supprimées.' });
+      }
+
+      await db.delete(notifications).where(and(eq(notifications.id, id), eq(notifications.userUid, uid)));
+      const updatedList = await getUserNotifications(uid);
+      return res.json({ ok: true, notifications: updatedList });
+    } catch (error: any) {
+      return res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Expert Appointments (guarded dynamically by site_settings.module_experts_enabled)
   app.post('/api/v1/me/appointments', requireAuth, async (req: AuthRequest, res) => {
-    if (!FEATURES.EXPERTS_ENABLED) {
+    const liveSettings = await getPublicSettingsMap();
+    if (!isModuleEnabled(liveSettings, 'module_experts_enabled', FEATURES.EXPERTS_ENABLED)) {
       return res.status(503).json({ error: 'Le service Experts & Rendez-vous est temporairement désactivé.' });
     }
     const schema = z.object({
@@ -881,7 +1525,8 @@ async function startServer() {
   });
 
   app.patch('/api/v1/me/appointments/:id/cancel', requireAuth, async (req: AuthRequest, res) => {
-    if (!FEATURES.EXPERTS_ENABLED) {
+    const liveSettings = await getPublicSettingsMap();
+    if (!isModuleEnabled(liveSettings, 'module_experts_enabled', FEATURES.EXPERTS_ENABLED)) {
       return res.status(503).json({ error: 'Le service Experts & Rendez-vous est temporairement désactivé.' });
     }
     try {
@@ -1037,6 +1682,13 @@ async function startServer() {
         .insert(userAlerts)
         .values({ id: `alert-${Date.now()}`, userUid: req.dbUser!.uid, topic: parsed.data.topic, frequency: parsed.data.frequency, active: true })
         .returning();
+      await createNotificationRecord({
+        userUid: req.dbUser!.uid,
+        title: `Alerte juridique activée : ${parsed.data.topic}`,
+        body: `Vous serez notifié (${parsed.data.frequency.toLowerCase()}) dès qu’un nouveau texte, décret ou commentaire concernera « ${parsed.data.topic} ».`,
+        category: 'ACTUALITE',
+        linkPath: '/espace-personnel/alertes',
+      });
       res.status(201).json({ item: { ...created, createdAt: created.createdAt.toISOString() } });
     } catch (error: any) {
       res.status(500).json({ error: error.message });

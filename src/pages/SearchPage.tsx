@@ -41,6 +41,8 @@ export function SearchPage() {
     topics,
     news,
     resources,
+    hrTools,
+    toolsEnabled,
     saveSearch,
   } = useApp();
   const location = useLocation();
@@ -49,7 +51,9 @@ export function SearchPage() {
   const isAdvancedRoute = location.pathname === '/recherche-avancee';
 
   const [q, setQ] = useState(searchParams.get('q') || '');
-  const [type, setType] = useState<DocumentCategory | 'TOUS'>((searchParams.get('type') as DocumentCategory) || 'TOUS');
+  const [type, setType] = useState<DocumentCategory | 'TOUS' | 'OUTILS_RH'>(
+    (searchParams.get('type') as DocumentCategory | 'OUTILS_RH') || 'TOUS'
+  );
   const [domain, setDomain] = useState<LegalDomain | 'TOUS'>((searchParams.get('domain') as LegalDomain) || 'TOUS');
   const [status, setStatus] = useState<LegalStatus | 'TOUS'>((searchParams.get('status') as LegalStatus) || 'TOUS');
   const [authority, setAuthority] = useState(searchParams.get('authority') || '');
@@ -62,7 +66,7 @@ export function SearchPage() {
 
   useEffect(() => {
     setQ(searchParams.get('q') || '');
-    setType((searchParams.get('type') as DocumentCategory) || 'TOUS');
+    setType((searchParams.get('type') as DocumentCategory | 'OUTILS_RH') || 'TOUS');
     setDomain((searchParams.get('domain') as LegalDomain) || 'TOUS');
     setStatus((searchParams.get('status') as LegalStatus) || 'TOUS');
     setAuthority(searchParams.get('authority') || '');
@@ -112,7 +116,29 @@ export function SearchPage() {
     setSearchParams(new URLSearchParams());
   };
 
+  const urlType: DocumentCategory | 'TOUS' | 'OUTILS_RH' =
+    (searchParams.get('type') as DocumentCategory | 'OUTILS_RH' | null) || 'TOUS';
+  const activeQuery = searchParams.get('q') || '';
+
+  const matchingHrTools = useMemo(() => {
+    if (!toolsEnabled) return [];
+    const active = hrTools.filter((t) => t.isActive !== false);
+    if (urlType !== 'TOUS' && urlType !== 'OUTILS_RH') return [];
+    const normQ = normalizeText(activeQuery);
+    if (!normQ) {
+      return urlType === 'OUTILS_RH' ? active : [];
+    }
+    const { tokens } = extractQueryTokens(activeQuery);
+    return active.filter((tool) => {
+      const haystack = normalizeText(
+        `${tool.title} ${tool.shortTitle || ''} ${tool.tagline} ${tool.legalRef} ${tool.audience || ''} ${tool.slug} simulateur outil calcul rh paie contrat indemnite conformite`
+      );
+      return tokens.some((tok) => tok.length >= 2 && haystack.includes(tok));
+    });
+  }, [hrTools, toolsEnabled, urlType, activeQuery]);
+
   const results = useMemo(() => {
+    if (urlType === 'OUTILS_RH') return [];
     return searchLegalCorpus(
       {
         codes,
@@ -125,8 +151,8 @@ export function SearchPage() {
         resources,
       },
       {
-        q: searchParams.get('q') || '',
-        type: (searchParams.get('type') as DocumentCategory) || 'TOUS',
+        q: activeQuery,
+        type: (urlType as DocumentCategory | 'TOUS') || 'TOUS',
         domain: (searchParams.get('domain') as LegalDomain) || 'TOUS',
         status: (searchParams.get('status') as LegalStatus) || 'TOUS',
         authority: searchParams.get('authority') || undefined,
@@ -135,9 +161,7 @@ export function SearchPage() {
         sort: (searchParams.get('sort') as 'relevance' | 'publicationDate' | 'effectiveDate') || 'relevance',
       }
     );
-  }, [codes, publishedDocuments, decisions, agreements, instruments, topics, news, resources, searchParams]);
-
-  const activeQuery = searchParams.get('q') || '';
+  }, [codes, publishedDocuments, decisions, agreements, instruments, topics, news, resources, searchParams, urlType, activeQuery]);
 
   const handleSaveCurrentSearch = () => {
     const label = activeQuery ? `Recherche : « ${activeQuery} »` : `Filtre documentaire (${type})`;
@@ -161,7 +185,7 @@ export function SearchPage() {
           {isAdvancedRoute ? 'Recherche documentaire avancée' : 'Moteur de recherche juridique'}
         </h1>
         <p className="text-sm sm:text-base text-muted-foreground mt-1.5">
-          Recherche plein texte, par numéro d’article (ex. Art. 15.4), expression exacte entre guillemets ou référence légale ivoirienne.
+          Recherche plein texte sur les codes, lois, conventions, modèles RH et simulateurs opérationnels du droit social.
         </p>
 
         <form
@@ -181,7 +205,7 @@ export function SearchPage() {
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder='Ex. "licenciement économique", Article 23.5, SMIG, CNPS, C087…'
+              placeholder='Ex. simulateur licenciement, paie ITS, contrat CDD, Article 23.5, CNPS…'
               className="flex-1 h-11 px-3 text-sm sm:text-base text-foreground placeholder:text-muted-foreground bg-transparent border-0 focus:shadow-none focus:border-transparent"
             />
           </div>
@@ -218,13 +242,15 @@ export function SearchPage() {
               id="filter-type"
               value={type}
               onChange={(e) => {
-                const v = e.target.value as DocumentCategory | 'TOUS';
+                const v = e.target.value as DocumentCategory | 'TOUS' | 'OUTILS_RH';
                 setType(v);
                 if (!isAdvancedRoute) applyParams({ type: v });
               }}
               className="w-full border border-border bg-white rounded-md px-2.5 py-2 text-sm"
             >
-              <option value="TOUS">Tous les types</option>
+              <option value="TOUS">Tous les contenus</option>
+              {toolsEnabled && <option value="OUTILS_RH">Simulateurs &amp; Outils RH</option>}
+              <option value="RESSOURCE">Modèles &amp; Fiches pratiques</option>
               <option value="CODE">Codes et articles</option>
               <option value="LOI">Lois</option>
               <option value="ORDONNANCE">Ordonnances</option>
@@ -235,9 +261,8 @@ export function SearchPage() {
               <option value="NORME_INTERNATIONALE">Normes internationales (OIT)</option>
               <option value="THEMATIQUE">Encyclopédie thématique</option>
               <option value="ACTUALITE">Actualités juridiques</option>
-              <option value="RESSOURCE">Ressources pratiques</option>
-              <option value="ANALYSE">Analyses & Doctrine</option>
-              <option value="REVUE">Revues & Magazines PDF</option>
+              <option value="ANALYSE">Analyses &amp; Doctrine</option>
+              <option value="REVUE">Revues &amp; Magazines PDF</option>
             </select>
           </div>
 
@@ -340,7 +365,7 @@ export function SearchPage() {
         <div className="lg:col-span-9">
           <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-border">
             <p className="text-sm text-foreground tabular-nums">
-              <span className="font-semibold">{results.length}</span> résultat{results.length > 1 ? 's' : ''} documentaire{results.length > 1 ? 's' : ''}
+              <span className="font-semibold">{results.length + matchingHrTools.length}</span> résultat{results.length + matchingHrTools.length > 1 ? 's' : ''}
               {activeQuery ? (
                 <>
                   {' '}pour <span className="font-semibold text-primary">« {activeQuery} »</span>
@@ -380,9 +405,44 @@ export function SearchPage() {
             </div>
           </div>
 
-          {results.length === 0 ? (
+          {matchingHrTools.length > 0 && (
+            <div className="mt-5 mb-6 bg-surface-secondary border border-border-subtle rounded-xl p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-border-subtle">
+                <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                  Simulateurs &amp; Outils RH correspondants ({matchingHrTools.length})
+                </p>
+                <Link to="/outils" className="text-xs font-medium text-brand-blue hover:underline whitespace-nowrap">
+                  Toute la suite RH →
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                {matchingHrTools.map((tool) => (
+                  <Link
+                    key={tool.slug}
+                    to={`/outils/${tool.slug}`}
+                    className="group bg-surface border border-border-subtle hover:border-primary/40 rounded-lg p-3.5 transition-colors hover:no-underline flex flex-col justify-between"
+                  >
+                    <div>
+                      <p className="text-[11px] font-mono text-muted-foreground">{tool.legalRef}</p>
+                      <h3 className="font-serif text-base font-semibold text-foreground group-hover:text-primary mt-0.5">
+                        {tool.title}
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed">
+                        {tool.tagline}
+                      </p>
+                    </div>
+                    <span className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                      Ouvrir le simulateur →
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {results.length === 0 && matchingHrTools.length === 0 ? (
             <div className="g-card mt-5 p-8 text-center">
-              <h2 className="font-serif text-xl text-foreground">Aucun document ne correspond à vos critères</h2>
+              <h2 className="font-serif text-xl text-foreground">Aucun résultat ne correspond à vos critères</h2>
               <p className="text-sm text-muted-foreground mt-2 max-w-lg mx-auto">
                 Essayez des termes plus généraux, supprimez les guillemets, vérifiez un numéro d’article (ex. « Article 15.4 ») ou réinitialisez les filtres documentaires.
               </p>
@@ -394,7 +454,7 @@ export function SearchPage() {
                 Afficher tout le corpus indexé
               </button>
             </div>
-          ) : (
+          ) : results.length > 0 ? (
             <ol className="space-y-2 mt-3">
               {results.map((item) => (
                 <li key={item.id} className="g-row p-4 -mx-4">
@@ -432,7 +492,7 @@ export function SearchPage() {
                 </li>
               ))}
             </ol>
-          )}
+          ) : null}
         </div>
       </div>
     </div>

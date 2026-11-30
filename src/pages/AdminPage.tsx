@@ -7,6 +7,7 @@ import {
   BookMarked,
   BookOpen,
   Briefcase,
+  Calculator,
   Calendar,
   ChevronRight,
   CreditCard,
@@ -19,6 +20,7 @@ import {
   Gavel,
   Globe2,
   History,
+  Layers,
   LayoutDashboard,
   Library,
   LogOut,
@@ -41,7 +43,6 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { FEATURES } from '../config/features';
 import {
   ADMIN_NAV_GROUPS,
   ADMIN_RESOURCES,
@@ -54,6 +55,7 @@ import {
 import { FilamentDashboard, type AdminOverviewPayload } from '../components/admin/FilamentDashboard';
 import { FilamentResourceTable } from '../components/admin/FilamentResourceTable';
 import { FilamentResourceForm } from '../components/admin/FilamentResourceForm';
+import { EmailPasswordAuthForm } from '../components/EmailPasswordAuthForm';
 import type { EditorialWorkflowStatus, UserRole } from '../types/legal';
 
 const RESOURCE_ICONS: Record<AdminResourceKey, React.ComponentType<{ className?: string }>> = {
@@ -85,6 +87,10 @@ const RESOURCE_ICONS: Record<AdminResourceKey, React.ComponentType<{ className?:
   users: Users,
   audit_logs: History,
   site_settings: Settings,
+  subscription_plans: CreditCard,
+  hr_tool_configs: Calculator,
+  cms_pages: Layers,
+  newsletter_subscribers: Mail,
 };
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -110,7 +116,16 @@ interface GlobalSearchResult {
 }
 
 export function AdminPage() {
-  const { user, authLoading, signInWithGoogle, signOut, refreshSession, authFetch, refreshPublicCorpus } = useApp();
+  const {
+    user,
+    authLoading,
+    signInWithGoogle,
+    signOut,
+    refreshSession,
+    authFetch,
+    refreshPublicCorpus,
+    expertsEnabled,
+  } = useApp();
 
   const [activeResource, setActiveResource] = useState<AdminResourceKey>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -458,7 +473,7 @@ export function AdminPage() {
 
   const accessibleNavGroups = useMemo(() => {
     if (!user) return [];
-    const disabledKeys: AdminResourceKey[] = FEATURES.EXPERTS_ENABLED ? [] : ['experts', 'appointments'];
+    const disabledKeys: AdminResourceKey[] = expertsEnabled ? [] : ['experts', 'appointments'];
     return ADMIN_NAV_GROUPS.map((group) => ({
       ...group,
       items: ADMIN_RESOURCES.filter(
@@ -468,7 +483,7 @@ export function AdminPage() {
           canAccessResource(user.role, r.key)
       ),
     })).filter((g) => g.items.length > 0);
-  }, [user]);
+  }, [user, expertsEnabled]);
 
   const getBadgeForResource = (key: AdminResourceKey): { count: number; alert?: boolean } | null => {
     if (!overview) return null;
@@ -529,30 +544,16 @@ export function AdminPage() {
             </div>
           )}
 
-          <button
-            type="button"
-            disabled={authSubmitting}
-            onClick={async () => {
-              setAuthError(null);
-              setAuthSubmitting(true);
-              try {
-                await signInWithGoogle();
-              } catch (err: any) {
-                setAuthError(err?.message || 'Connexion Google interrompue.');
-              } finally {
-                setAuthSubmitting(false);
-              }
-            }}
-            className="w-full inline-flex items-center justify-center gap-3 px-5 py-3.5 text-sm font-semibold bg-primary text-white rounded-lg hover:bg-primary-hover disabled:opacity-60 cursor-pointer transition-all"
-          >
-            <ShieldCheck className="w-4 h-4" />
-            <span>{authSubmitting ? 'Ouverture de Google Sign-In…' : 'Se connecter avec Google'}</span>
-          </button>
+          <EmailPasswordAuthForm
+            initialMode="connexion"
+            allowRegistration={false}
+            contextLabel="admin"
+          />
 
           <div className="g-card p-4 space-y-2 text-xs text-muted-foreground">
-            <p className="font-semibold text-foreground">Contrôle d’accès par rôles (RBAC)</p>
+            <p className="font-semibold text-foreground">Première connexion équipe autorisée</p>
             <p className="leading-relaxed">
-              Toutes les actions d’administration sont protégées côté serveur par jeton d’authentification vérifié et consignées dans le journal d’audit immuable.
+              Saisissez votre adresse courriel pré-autorisée : lors de votre première connexion, Socialeg vous invitera automatiquement à créer votre mot de passe personnel.
             </p>
           </div>
 
@@ -631,13 +632,32 @@ export function AdminPage() {
     <div className="flex flex-col h-full">
       {/* Brand Header */}
       <div className="h-16 px-4 border-b border-border flex items-center justify-between gap-2 shrink-0">
-        {(!sidebarCollapsed || mobile) && (
-          <Link to="/" className="min-w-0">
-            <span className="block text-xl font-bold tracking-tight text-primary leading-none">
-              socialeg<span className="text-accent">.</span>
+        {(!sidebarCollapsed || mobile) ? (
+          <Link to="/" className="min-w-0 inline-flex items-center gap-2.5 hover:no-underline">
+            <span className="w-9 h-9 rounded-lg overflow-hidden bg-primary border border-border-subtle shrink-0 inline-flex items-center justify-center">
+              <img
+                src="/images/socialeg-logo-scl.jpg"
+                alt="Logo Socialeg"
+                className="w-full h-full object-cover scale-[1.34]"
+              />
             </span>
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mt-1">
-              Studio Back-Office
+            <span className="min-w-0">
+              <span className="block text-lg font-bold tracking-tight text-primary leading-none">
+                socialeg<span className="text-brand-blue">.</span>
+              </span>
+              <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mt-1">
+                Studio Back-Office
+              </span>
+            </span>
+          </Link>
+        ) : (
+          <Link to="/" title="Socialeg Studio" className="shrink-0">
+            <span className="w-9 h-9 rounded-lg overflow-hidden bg-primary border border-border-subtle inline-flex items-center justify-center">
+              <img
+                src="/images/socialeg-logo-scl.jpg"
+                alt="Logo Socialeg"
+                className="w-full h-full object-cover scale-[1.34]"
+              />
             </span>
           </Link>
         )}

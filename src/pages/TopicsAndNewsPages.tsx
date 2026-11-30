@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Bell, BookMarked, Bookmark, BookmarkCheck, Check, Flag, Newspaper } from 'lucide-react';
 import { Breadcrumbs, CopyCitationButton, ErrorReportModal } from '../components/LegalBadges';
+import { LegalRichText } from '../components/LegalRichText';
 import { formatFrenchDate } from '../lib/versionDiff';
 import { useApp } from '../context/AppContext';
 import type { LegalDomain, NewsArticle } from '../types/legal';
@@ -136,14 +137,14 @@ export function TopicsPage() {
           <article className="lg:col-span-9 space-y-8 g-card-elevated p-6 sm:p-8">
             <section id="definition">
               <h2 className="font-serif text-2xl font-semibold text-foreground mb-2">1. Définition</h2>
-              <p className="text-base text-foreground leading-relaxed">{topic.definition}</p>
+              <LegalRichText content={topic.definition} variant="legal" />
             </section>
 
             <section id="cadre" className="pt-6 border-t border-border">
               <h2 className="font-serif text-2xl font-semibold text-foreground mb-2">2. Cadre juridique applicable (Côte d’Ivoire)</h2>
-              <p className="text-sm text-foreground leading-relaxed g-card p-4">
-                {topic.legalFramework}
-              </p>
+              <div className="g-card p-4">
+                <LegalRichText content={topic.legalFramework} variant="compact" />
+              </div>
             </section>
 
             <section id="conditions" className="pt-6 border-t border-border">
@@ -450,12 +451,8 @@ export function NewsPage() {
             {article.summary}
           </p>
 
-          <div className="legal-prose mt-6 space-y-4">
-            {article.body.map((para, idx) => (
-              <p key={idx} className="text-foreground">
-                {para}
-              </p>
-            ))}
+          <div className="legal-prose mt-6">
+            <LegalRichText content={article.body} variant="legal" />
           </div>
 
           <section className="mt-8 pt-6 border-t border-border">

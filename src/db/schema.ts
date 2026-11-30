@@ -29,6 +29,9 @@ export const users = pgTable('users', {
   subscriptionPlan: text('subscription_plan'),
   subscriptionEndsAt: timestamp('subscription_ends_at'),
   emailVerified: boolean('email_verified').notNull().default(false),
+  passwordHash: text('password_hash'),
+  mustSetPassword: boolean('must_set_password').notNull().default(false),
+  authProvider: text('auth_provider').notNull().default('GOOGLE'),
   isActive: boolean('is_active').notNull().default(true),
   lastLoginAt: timestamp('last_login_at').defaultNow(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -586,6 +589,64 @@ export const notifications = pgTable('notifications', {
   linkPath: text('link_path'),
   readByUids: jsonb('read_by_uids').$type<string[]>().notNull().default([]),
   createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// 29. Subscription Plans (Offres & Tarifs Socialeg Pro — 100% pilotables en back-office)
+export const subscriptionPlans = pgTable('subscription_plans', {
+  code: text('code').primaryKey(), // PRO_MONTHLY | PRO_ANNUAL | ENTERPRISE_ANNUAL | custom
+  name: text('name').notNull(),
+  tagline: text('tagline').notNull().default(''),
+  billingCycle: text('billing_cycle').notNull().default('MONTHLY'), // MONTHLY | ANNUAL
+  durationDays: integer('duration_days').notNull().default(31),
+  priceXof: integer('price_xof').notNull().default(5000),
+  priceEurCents: integer('price_eur_cents').notNull().default(790),
+  priceEurDisplay: text('price_eur_display').notNull().default('7,90 € / mois'),
+  badge: text('badge'),
+  features: jsonb('features').$type<string[]>().notNull().default([]),
+  isActive: boolean('is_active').notNull().default(true),
+  sortOrder: integer('sort_order').notNull().default(0),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// 30. Institutional CMS Pages (À propos, Méthodologie, Aide, Mentions légales, etc.)
+export const cmsPages = pgTable('cms_pages', {
+  slug: text('slug').primaryKey(), // a-propos | methodologie | aide | contact
+  title: text('title').notNull(),
+  eyebrow: text('eyebrow').notNull().default(''),
+  lead: text('lead').notNull().default(''),
+  sections: jsonb('sections')
+    .$type<Array<{ heading: string; body: string; bullets?: string[] }>>()
+    .notNull()
+    .default([]),
+  updatedBy: text('updated_by').notNull().default('Comité éditorial Socialeg'),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// 31. HR Business Tools Configuration (Textes marketing, visuels & activation des 6 outils RH)
+export const hrToolConfigs = pgTable('hr_tool_configs', {
+  slug: text('slug').primaryKey(),
+  indexCode: text('index_code').notNull().default('01'),
+  title: text('title').notNull(),
+  shortTitle: text('short_title').notNull(),
+  tagline: text('tagline').notNull(),
+  benefit: text('benefit').notNull(),
+  legalRef: text('legal_ref').notNull(),
+  ctaLabel: text('cta_label').notNull().default('Ouvrir l’outil'),
+  audience: text('audience').notNull().default('DRH, DAF & Juristes'),
+  mediaKey: text('media_key').notNull().default('outilsSimulateur'),
+  imageUrl: text('image_url'),
+  isActive: boolean('is_active').notNull().default(true),
+  sortOrder: integer('sort_order').notNull().default(0),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// 32. Newsletter Subscribers (Veille juridique hebdomadaire Socialeg)
+export const newsletterSubscribers = pgTable('newsletter_subscribers', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull().unique(),
+  source: text('source').notNull().default('footer'),
+  status: text('status').notNull().default('ACTIF'), // ACTIF | DESINSCRIT
+  subscribedAt: timestamp('subscribed_at').defaultNow().notNull(),
 });
 
 // Relations

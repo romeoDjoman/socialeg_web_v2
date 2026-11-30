@@ -1,9 +1,14 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { DecodedIdToken } from 'firebase-admin/auth';
-import { count, eq } from 'drizzle-orm';
+import { count, eq, sql } from 'drizzle-orm';
 import { adminAuth } from '../lib/firebase-admin.ts';
 import { db } from '../db/index.ts';
 import { users } from '../db/schema.ts';
+import {
+  isCustomSessionToken,
+  normalizeEmail,
+  verifySessionToken,
+} from '../lib/passwordAuth.ts';
 import type { SubscriptionPlanCode, SubscriptionStatus, UserProfile, UserRole } from '../types/legal';
 
 export const SUPER_ADMIN_EMAILS = new Set<string>([
@@ -35,6 +40,9 @@ export interface DbUserRecord {
   subscriptionEndsAt: Date | null;
   emailVerified: boolean;
   isActive: boolean;
+  passwordHash: string | null;
+  mustSetPassword: boolean;
+  authProvider: string;
 }
 
 export function hasUserProAccess(dbUser?: DbUserRecord | null): boolean {
@@ -69,6 +77,8 @@ export function serializeUserProfile(dbUser: DbUserRecord): UserProfile {
     subscriptionPlan: (dbUser.subscriptionPlan || null) as SubscriptionPlanCode | null,
     subscriptionEndsAt: dbUser.subscriptionEndsAt ? new Date(dbUser.subscriptionEndsAt).toISOString() : null,
     hasProAccess: pro,
+    hasPassword: Boolean(dbUser.passwordHash),
+    authProvider: dbUser.authProvider || 'GOOGLE',
   };
 }
 
@@ -78,29 +88,45 @@ export interface AuthRequest extends Request {
 }
 
 export async function getOrCreateUser(decoded: DecodedIdToken): Promise<DbUserRecord> {
-  const email = (decoded.email || '').trim().toLowerCase();
+  const email = normalizeEmail(decoded.email || '');
   const isVerifiedEmail = Boolean(decoded.email_verified);
   const isSuperAdminEmail = isVerifiedEmail && SUPER_ADMIN_EMAILS.has(email);
   const displayName = (decoded.name || email.split('@')[0] || 'Utilisateur Socialeg').trim();
 
   try {
-    const existing = await db.select().from(users).where(eq(users.uid, decoded.uid)).limit(1);
+    const existingByUid = await db.select().from(users).where(eq(users.uid, decoded.uid)).limit(1);
+    const existing =
+      existingByUid.length > 0
+        ? existingByUid
+        : isVerifiedEmail && email
+          ? await db
+              .select()
+              .from(users)
+              .where(sql`lower(${users.email}) = ${email}`)
+              .limit(1)
+          : [];
+
     if (existing.length > 0) {
       const current = existing[0];
       const currentRole = current.role as UserRole;
       const shouldPromoteToSuperAdmin = isSuperAdminEmail && currentRole !== 'SUPER_ADMIN';
+      const nextProvider =
+        current.passwordHash && current.authProvider === 'EMAIL'
+          ? 'HYBRID'
+          : current.authProvider || 'GOOGLE';
 
       const [updated] = await db
         .update(users)
         .set({
           email: email || current.email,
           emailVerified: Boolean(isVerifiedEmail || current.emailVerified),
+          authProvider: nextProvider,
           lastLoginAt: new Date(),
           updatedAt: new Date(),
           ...(shouldPromoteToSuperAdmin ? { role: 'SUPER_ADMIN' } : {}),
           ...(isSuperAdminEmail && !current.isActive ? { isActive: true } : {}),
         })
-        .where(eq(users.uid, decoded.uid))
+        .where(eq(users.id, current.id))
         .returning();
 
       return {
@@ -130,6 +156,8 @@ export async function getOrCreateUser(decoded: DecodedIdToken): Promise<DbUserRe
         role: initialRole,
         emailVerified: isVerifiedEmail,
         isActive: true,
+        authProvider: 'GOOGLE',
+        mustSetPassword: false,
         lastLoginAt: new Date(),
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -156,6 +184,27 @@ export async function getOrCreateUser(decoded: DecodedIdToken): Promise<DbUserRe
   }
 }
 
+async function resolveBearerUser(token: string): Promise<{ dbUser: DbUserRecord; firebaseDecoded?: DecodedIdToken } | null> {
+  if (isCustomSessionToken(token)) {
+    const payload = verifySessionToken(token);
+    if (!payload) return null;
+    const rows = await db.select().from(users).where(eq(users.uid, payload.uid)).limit(1);
+    if (rows.length === 0) return null;
+    const found = rows[0];
+    if (normalizeEmail(found.email) !== normalizeEmail(payload.email)) return null;
+    return {
+      dbUser: {
+        ...found,
+        role: found.role as UserRole,
+      },
+    };
+  }
+
+  const decoded = await adminAuth.verifyIdToken(token);
+  const dbUser = await getOrCreateUser(decoded);
+  return { dbUser, firebaseDecoded: decoded };
+}
+
 export async function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -168,16 +217,20 @@ export async function requireAuth(req: AuthRequest, res: Response, next: NextFun
   }
 
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    req.user = decoded;
-    const dbUser = await getOrCreateUser(decoded);
-    if (!dbUser.isActive) {
+    const resolved = await resolveBearerUser(token);
+    if (!resolved) {
+      return res.status(401).json({ error: 'Session invalide ou expirée. Veuillez vous reconnecter.' });
+    }
+    if (!resolved.dbUser.isActive) {
       return res.status(403).json({ error: 'Votre compte a été désactivé par un administrateur.' });
     }
-    req.dbUser = dbUser;
+    if (resolved.firebaseDecoded) {
+      req.user = resolved.firebaseDecoded;
+    }
+    req.dbUser = resolved.dbUser;
     return next();
   } catch (error) {
-    console.error('Firebase token verification error:', error);
+    console.error('Auth token verification error:', error);
     return res.status(401).json({ error: 'Session invalide ou expirée. Veuillez vous reconnecter.' });
   }
 }
@@ -191,9 +244,13 @@ export async function optionalAuth(req: AuthRequest, _res: Response, next: NextF
   if (!token) return next();
 
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    req.user = decoded;
-    req.dbUser = await getOrCreateUser(decoded);
+    const resolved = await resolveBearerUser(token);
+    if (resolved && resolved.dbUser.isActive) {
+      if (resolved.firebaseDecoded) {
+        req.user = resolved.firebaseDecoded;
+      }
+      req.dbUser = resolved.dbUser;
+    }
   } catch {
     // Public route continues without authenticated session
   }

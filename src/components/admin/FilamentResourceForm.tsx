@@ -6,11 +6,14 @@ import {
   Braces,
   CheckCircle2,
   Edit3,
+  Eye,
+  EyeOff,
   FilePlus2,
   Plus,
   Search,
   Sparkles,
   Trash2,
+  Wand2,
   X,
 } from 'lucide-react';
 import {
@@ -18,7 +21,13 @@ import {
   type AdminResourceKey,
 } from '../../lib/adminEngine';
 import { canTransitionWorkflow } from '../../lib/editorialWorkflow';
+import {
+  normalizeJsonLegalStrings,
+  normalizeLegalParagraphArray,
+  normalizeLegalText,
+} from '../../lib/legalTextFormatter';
 import { LegalStatusText, WORKFLOW_LABELS } from '../LegalBadges';
+import { LegalRichText } from '../LegalRichText';
 import {
   RESOURCE_BLUEPRINTS,
   type FormFieldSchema,
@@ -125,6 +134,7 @@ export function FilamentResourceForm({
   >([]);
   const [drawerTab, setDrawerTab] = useState<'form' | 'relations'>('form');
   const [relationQuery, setRelationQuery] = useState('');
+  const [previewFields, setPreviewFields] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (!open) return;
@@ -147,6 +157,7 @@ export function FilamentResourceForm({
     setDuplicateWarnings([]);
     setDrawerTab('form');
     setRelationQuery('');
+    setPreviewFields({});
   }, [open, resource, mode, record, blueprint, initialOverrides]);
 
   useEffect(() => {
@@ -236,6 +247,130 @@ export function FilamentResourceForm({
     } catch {
       // Keep existing error visible
     }
+  };
+
+  const cleanJsonLegalField = (name: string) => {
+    const raw = jsonBuffers[name] || '';
+    if (!raw.trim()) return;
+    try {
+      const parsed = JSON.parse(raw);
+      const cleaned = normalizeJsonLegalStrings(parsed);
+      setJsonBuffers((prev) => ({ ...prev, [name]: JSON.stringify(cleaned, null, 2) }));
+      handleFieldChange(name, cleaned);
+      setJsonErrors((prev) => {
+        const next = { ...prev };
+        delete next[name];
+        return next;
+      });
+    } catch {
+      // Keep existing error visible
+    }
+  };
+
+  const togglePreview = (name: string) => {
+    setPreviewFields((prev) => ({ ...prev, [name]: !prev[name] }));
+  };
+
+  const renderJsonLegalPreview = (parsed: unknown) => {
+    if (!parsed) {
+      return <p className="text-xs text-muted-foreground italic">Aucun contenu JSON à prévisualiser.</p>;
+    }
+    const items = Array.isArray(parsed) ? parsed : [parsed];
+    const previewBlocks: Array<{ label: string; subtitle?: string; content: string | string[]; detectSubheadings?: boolean }> = [];
+
+    for (let i = 0; i < items.length; i++) {
+      const entry = items[i];
+      if (!entry || typeof entry !== 'object') continue;
+      const rec = entry as Record<string, unknown>;
+
+      // Versions d'articles de code : { versionId, label, content: string[] }
+      if (Array.isArray(rec.content) && rec.content.every((c) => typeof c === 'string')) {
+        previewBlocks.push({
+          label: String(rec.label || rec.versionId || `Version ${i + 1}`),
+          subtitle: rec.effectiveFrom ? `En vigueur depuis ${String(rec.effectiveFrom)}` : undefined,
+          content: rec.content as string[],
+        });
+        continue;
+      }
+
+      // Versions de lois/décrets : { versionId, label, sections: [{ heading, paragraphs }] }
+      if (Array.isArray(rec.sections)) {
+        for (const sec of rec.sections as Array<Record<string, unknown>>) {
+          if (Array.isArray(sec.paragraphs)) {
+            previewBlocks.push({
+              label: String(sec.heading || rec.label || `Section`),
+              subtitle: rec.label ? String(rec.label) : undefined,
+              content: sec.paragraphs as string[],
+            });
+          } else if (Array.isArray(sec.items)) {
+            previewBlocks.push({
+              label: String(sec.heading || `Section`),
+              content: sec.items as string[],
+              detectSubheadings: true,
+            });
+          }
+        }
+        continue;
+      }
+
+      // Dispositions de conventions collectives : { article, title, content: string }
+      if (typeof rec.content === 'string') {
+        previewBlocks.push({
+          label: [rec.article, rec.title].filter(Boolean).map(String).join(' — ') || `Disposition ${i + 1}`,
+          subtitle: rec.section ? String(rec.section) : undefined,
+          content: rec.content,
+        });
+        continue;
+      }
+
+      // Sections de fiches pratiques : { heading, items: string[] }
+      if (Array.isArray(rec.items) && rec.items.every((c) => typeof c === 'string')) {
+        previewBlocks.push({
+          label: String(rec.heading || `Section ${i + 1}`),
+          content: rec.items as string[],
+          detectSubheadings: true,
+        });
+        continue;
+      }
+
+      // Sections CMS : { title, body }
+      if (typeof rec.body === 'string') {
+        previewBlocks.push({
+          label: String(rec.title || rec.eyebrow || `Bloc ${i + 1}`),
+          content: rec.body,
+        });
+      }
+    }
+
+    if (previewBlocks.length === 0) {
+      return (
+        <p className="text-xs text-muted-foreground italic">
+          Structure JSON technique sans texte de lecture directe (sommaire, paramètres ou métadonnées).
+        </p>
+      );
+    }
+
+    return (
+      <div className="space-y-4 max-h-96 overflow-y-auto pr-1">
+        {previewBlocks.slice(0, 20).map((blk, idx) => (
+          <div key={idx} className="bg-white border border-border rounded-md p-4">
+            <p className="text-xs font-semibold text-primary">{blk.label}</p>
+            {blk.subtitle && <p className="text-[11px] text-muted-foreground mt-0.5">{blk.subtitle}</p>}
+            <LegalRichText
+              content={blk.content}
+              variant={blk.detectSubheadings ? 'resource' : 'compact'}
+              detectSubheadings={blk.detectSubheadings}
+              className="mt-2.5"
+            />
+          </div>
+        ))}
+        {previewBlocks.length > 20 && (
+          <p className="text-[11px] text-muted-foreground text-center">
+            … et {previewBlocks.length - 20} autres blocs (affichage limité aux 20 premiers dans l’aperçu).
+          </p>
+        )}
+      </div>
+    );
   };
 
   const addTag = (name: string) => {
@@ -335,38 +470,102 @@ export function FilamentResourceForm({
     }
 
     if (field.kind === 'textarea') {
+      const rawText = String(value ?? '');
+      const isPreview = Boolean(previewFields[field.name]);
       return (
-        <textarea
-          rows={4}
-          value={String(value ?? '')}
-          disabled={disabled}
-          required={field.required}
-          placeholder={field.placeholder}
-          onChange={(e) => handleFieldChange(field.name, e.target.value)}
-          className={`${baseInput} leading-relaxed`}
-        />
+        <div className="space-y-2">
+          <div className="flex items-center justify-end gap-3">
+            {!disabled && rawText.trim().length > 0 && (
+              <button
+                type="button"
+                onClick={() => handleFieldChange(field.name, normalizeLegalText(rawText))}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline cursor-pointer"
+              >
+                <Wand2 className="w-3 h-3" />
+                <span>Nettoyer la mise en forme</span>
+              </button>
+            )}
+            {rawText.trim().length > 0 && (
+              <button
+                type="button"
+                onClick={() => togglePreview(field.name)}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-primary cursor-pointer"
+              >
+                {isPreview ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                <span>{isPreview ? 'Masquer l’aperçu' : 'Aperçu de lecture'}</span>
+              </button>
+            )}
+          </div>
+          {isPreview ? (
+            <div className="bg-surface-secondary border border-border rounded-md p-4">
+              <LegalRichText content={rawText} variant="compact" />
+            </div>
+          ) : (
+            <textarea
+              rows={5}
+              value={rawText}
+              disabled={disabled}
+              required={field.required}
+              placeholder={field.placeholder}
+              onChange={(e) => handleFieldChange(field.name, e.target.value)}
+              className={`${baseInput} leading-relaxed`}
+            />
+          )}
+        </div>
       );
     }
 
     if (field.kind === 'lines') {
-      const linesText = Array.isArray(value) ? (value as string[]).join('\n') : String(value ?? '');
+      const linesArray = Array.isArray(value) ? (value as string[]) : String(value ?? '').split('\n').filter(Boolean);
+      const linesText = linesArray.join('\n');
+      const isPreview = Boolean(previewFields[field.name]);
       return (
-        <textarea
-          rows={5}
-          value={linesText}
-          disabled={disabled}
-          placeholder={field.placeholder || 'Une entrée par ligne…'}
-          onChange={(e) =>
-            handleFieldChange(
-              field.name,
-              e.target.value
-                .split('\n')
-                .map((l) => l.trim())
-                .filter(Boolean)
-            )
-          }
-          className={`${baseInput} leading-relaxed`}
-        />
+        <div className="space-y-2">
+          <div className="flex items-center justify-end gap-3">
+            {!disabled && linesArray.length > 0 && (
+              <button
+                type="button"
+                onClick={() => handleFieldChange(field.name, normalizeLegalParagraphArray(linesArray))}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline cursor-pointer"
+              >
+                <Wand2 className="w-3 h-3" />
+                <span>Nettoyer la mise en forme</span>
+              </button>
+            )}
+            {linesArray.length > 0 && (
+              <button
+                type="button"
+                onClick={() => togglePreview(field.name)}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-primary cursor-pointer"
+              >
+                {isPreview ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                <span>{isPreview ? 'Masquer l’aperçu' : 'Aperçu de lecture'}</span>
+              </button>
+            )}
+          </div>
+          {isPreview ? (
+            <div className="bg-surface-secondary border border-border rounded-md p-4">
+              <LegalRichText content={linesArray} variant="compact" />
+            </div>
+          ) : (
+            <textarea
+              rows={5}
+              value={linesText}
+              disabled={disabled}
+              placeholder={field.placeholder || 'Une entrée par ligne…'}
+              onChange={(e) =>
+                handleFieldChange(
+                  field.name,
+                  e.target.value
+                    .split('\n')
+                    .map((l) => l.trim())
+                    .filter(Boolean)
+                )
+              }
+              className={`${baseInput} leading-relaxed`}
+            />
+          )}
+        </div>
       );
     }
 
@@ -491,34 +690,61 @@ export function FilamentResourceForm({
 
     if (field.kind === 'json') {
       const err = jsonErrors[field.name];
+      const isPreview = Boolean(previewFields[field.name]);
       return (
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground">
               <Braces className="w-3.5 h-3.5" /> Structure JSON
             </span>
-            {!disabled && (
+            <div className="flex flex-wrap items-center gap-3">
+              {!disabled && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => cleanJsonLegalField(field.name)}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline cursor-pointer"
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    <span>Nettoyer les textes</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => formatJsonField(field.name)}
+                    className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
+                  >
+                    Indenter JSON
+                  </button>
+                </>
+              )}
               <button
                 type="button"
-                onClick={() => formatJsonField(field.name)}
-                className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
+                onClick={() => togglePreview(field.name)}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-primary cursor-pointer"
               >
-                Formater JSON
+                {isPreview ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                <span>{isPreview ? 'Éditer JSON' : 'Aperçu de lecture'}</span>
               </button>
-            )}
+            </div>
           </div>
-          <textarea
-            rows={7}
-            value={jsonBuffers[field.name] ?? ''}
-            disabled={disabled}
-            onChange={(e) => handleJsonChange(field.name, e.target.value)}
-            spellCheck={false}
-            className={`w-full font-mono text-xs bg-surface-secondary border rounded-md p-3 text-foreground focus:outline-none focus:ring-2 ${
-              err
-                ? 'border-status-danger focus:ring-status-danger/20'
-                : 'border-border focus:border-primary focus:ring-primary/15'
-            }`}
-          />
+          {isPreview && !err ? (
+            <div className="bg-surface-secondary border border-border rounded-md p-3.5">
+              {renderJsonLegalPreview(value)}
+            </div>
+          ) : (
+            <textarea
+              rows={8}
+              value={jsonBuffers[field.name] ?? ''}
+              disabled={disabled}
+              onChange={(e) => handleJsonChange(field.name, e.target.value)}
+              spellCheck={false}
+              className={`w-full font-mono text-xs bg-surface-secondary border rounded-md p-3 text-foreground focus:outline-none focus:ring-2 ${
+                err
+                  ? 'border-status-danger focus:ring-status-danger/20'
+                  : 'border-border focus:border-primary focus:ring-primary/15'
+              }`}
+            />
+          )}
           {err && <p className="text-xs text-status-danger font-medium">Syntaxe JSON invalide : {err}</p>}
         </div>
       );

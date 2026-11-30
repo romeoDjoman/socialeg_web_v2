@@ -18,6 +18,7 @@ export default defineConfig(() => {
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
+          'images/socialeg-logo-scl.jpg',
         ],
         manifest: {
           id: '/',
@@ -25,7 +26,7 @@ export default defineConfig(() => {
           short_name: 'Socialeg',
           description:
             'Bibliothèque numérique du droit du travail et de la prévoyance sociale de Côte d’Ivoire : codes consolidés, analyses, revues PDF et annuaire d’experts.',
-          theme_color: '#0D1627',
+          theme_color: '#0B0D12',
           background_color: '#FFFFFF',
           display: 'standalone',
           orientation: 'portrait-primary',
@@ -34,22 +35,16 @@ export default defineConfig(() => {
           lang: 'fr-CI',
           icons: [
             {
-              src: '/pwa-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
+              src: '/icon.svg',
+              sizes: 'any',
+              type: 'image/svg+xml',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/images/socialeg-logo-scl.jpg',
               sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-maskable-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
+              type: 'image/jpeg',
+              purpose: 'any maskable',
             },
           ],
         },

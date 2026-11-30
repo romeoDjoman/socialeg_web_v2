@@ -1,7 +1,7 @@
 import Stripe from 'stripe';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { db } from '../db/index.ts';
-import { payments, subscriptions, users } from '../db/schema.ts';
+import { payments, subscriptionPlans, subscriptions, users } from '../db/schema.ts';
 import { createNotificationRecord, writeAuditLog } from '../db/repository.ts';
 import type { PaymentProvider, SubscriptionPlanCode } from '../types/legal';
 
@@ -79,6 +79,59 @@ export function getPlanDefinition(code: string): SubscriptionPlanDefinition | nu
   return SUBSCRIPTION_PLANS.find((p) => p.code === code) || null;
 }
 
+export async function getActiveSubscriptionPlansFromDb(): Promise<SubscriptionPlanDefinition[]> {
+  try {
+    const rows = await db
+      .select()
+      .from(subscriptionPlans)
+      .where(eq(subscriptionPlans.isActive, true))
+      .orderBy(asc(subscriptionPlans.sortOrder), asc(subscriptionPlans.code));
+    if (rows.length === 0) return SUBSCRIPTION_PLANS;
+    return rows.map((r) => ({
+      code: r.code as SubscriptionPlanCode,
+      name: r.name,
+      tagline: r.tagline,
+      billingCycle: (r.billingCycle === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY') as 'MONTHLY' | 'ANNUAL',
+      durationDays: r.durationDays,
+      priceXof: r.priceXof,
+      priceEurCents: r.priceEurCents,
+      priceEurDisplay: r.priceEurDisplay,
+      badge: r.badge || undefined,
+      features: Array.isArray(r.features) ? r.features : [],
+    }));
+  } catch {
+    return SUBSCRIPTION_PLANS;
+  }
+}
+
+export async function getPlanDefinitionFromDb(code: string): Promise<SubscriptionPlanDefinition | null> {
+  try {
+    const rows = await db
+      .select()
+      .from(subscriptionPlans)
+      .where(eq(subscriptionPlans.code, code))
+      .limit(1);
+    if (rows.length > 0) {
+      const r = rows[0];
+      return {
+        code: r.code as SubscriptionPlanCode,
+        name: r.name,
+        tagline: r.tagline,
+        billingCycle: (r.billingCycle === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY') as 'MONTHLY' | 'ANNUAL',
+        durationDays: r.durationDays,
+        priceXof: r.priceXof,
+        priceEurCents: r.priceEurCents,
+        priceEurDisplay: r.priceEurDisplay,
+        badge: r.badge || undefined,
+        features: Array.isArray(r.features) ? r.features : [],
+      };
+    }
+  } catch {
+    // fallback to static defaults
+  }
+  return getPlanDefinition(code);
+}
+
 export function getPaymentGatewaysStatus() {
   return {
     stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_SECRET_KEY.trim().length > 10),
@@ -121,7 +174,7 @@ export async function activateUserSubscription(params: {
   actorName?: string;
   actorRole?: string;
 }) {
-  const plan = getPlanDefinition(params.planCode);
+  const plan = await getPlanDefinitionFromDb(params.planCode);
   if (!plan) throw new Error(`Formule d'abonnement inconnue : ${params.planCode}`);
 
   const now = new Date();
@@ -286,7 +339,7 @@ export async function createStripeSubscriptionCheckout(params: {
   planCode: SubscriptionPlanCode;
   baseUrl: string;
 }) {
-  const plan = getPlanDefinition(params.planCode);
+  const plan = await getPlanDefinitionFromDb(params.planCode);
   if (!plan) {
     return { ok: false as const, status: 400, error: 'Formule d’abonnement invalide.' };
   }
@@ -375,7 +428,7 @@ export async function handleStripeWebhookEvent(rawBody: Buffer, signatureHeader:
     const session = event.data.object as Stripe.Checkout.Session;
     const userUid = session.metadata?.userUid || session.client_reference_id;
     const planCode = (session.metadata?.planCode || 'PRO_MONTHLY') as SubscriptionPlanCode;
-    if (userUid && getPlanDefinition(planCode)) {
+    if (userUid && (await getPlanDefinitionFromDb(planCode))) {
       await activateUserSubscription({
         userUid,
         planCode,
@@ -431,7 +484,7 @@ export async function createCinetPaySubscriptionCheckout(params: {
   planCode: SubscriptionPlanCode;
   baseUrl: string;
 }) {
-  const plan = getPlanDefinition(params.planCode);
+  const plan = await getPlanDefinitionFromDb(params.planCode);
   if (!plan) {
     return { ok: false as const, status: 400, error: 'Formule d’abonnement invalide.' };
   }

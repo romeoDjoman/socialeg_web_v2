@@ -915,22 +915,170 @@ export const RESOURCE_BLUEPRINTS: Record<Exclude<AdminResourceKey, 'dashboard'>,
 
   site_settings: {
     columns: [
-      { key: 'key', label: 'Clé technique', kind: 'mono', sortable: true },
       { key: 'label', label: 'Paramètre', kind: 'title', sortable: true },
       { key: 'category', label: 'Section', kind: 'badge', sortable: true },
       { key: 'value', label: 'Valeur active', kind: 'text' },
+      { key: 'key', label: 'Clé technique', kind: 'mono', sortable: true },
       { key: 'updatedBy', label: 'Modifié par', kind: 'text', hiddenByDefault: true },
+    ],
+    tabs: [
+      { id: 'all', label: 'Tous' },
+      { id: 'modules', label: 'Modules (On/Off)', filterField: 'category', filterValue: 'MODULES' },
+      { id: 'vitrine', label: 'Vitrine & Menus', filterField: 'category', filterValue: 'VITRINE' },
+      { id: 'baremes', label: 'Barèmes RH', filterField: 'category', filterValue: 'BAREMES_RH' },
+      { id: 'medias', label: 'Visuels & Médias', filterField: 'category', filterValue: 'MEDIAS' },
+      { id: 'diffusion', label: 'Annonces & Général', filterField: 'category', filterValue: 'GENERAL' },
+    ],
+    filterFields: [
+      {
+        field: 'category',
+        label: 'Catégorie',
+        options: [
+          { value: 'MODULES', label: 'Modules (Activation)' },
+          { value: 'VITRINE', label: 'Vitrine, Accueil & Menus' },
+          { value: 'BAREMES_RH', label: 'Barèmes légaux RH' },
+          { value: 'MEDIAS', label: 'Visuels & Illustrations' },
+          { value: 'GENERAL', label: 'Général' },
+          { value: 'JURIDIQUE', label: 'Mentions juridiques' },
+          { value: 'EDITORIAL', label: 'Éditorial' },
+          { value: 'CONTACT', label: 'Contact' },
+          { value: 'DIFFUSION', label: 'Diffusion & Bandeau' },
+        ],
+      },
     ],
     bulkActions: [{ id: 'delete', label: 'Supprimer', action: 'delete', tone: 'danger' }],
     sections: [
       {
-        title: 'Paramètre global Socialeg',
+        title: 'Paramètre du site Socialeg',
+        description:
+          'Pour les modules (catégorie MODULES), utilisez "true" pour activer ou "false" pour désactiver. Pour les barèmes RH (BAREMES_RH), saisissez la valeur numérique (ex. 75000 pour le SMIG ou 6.3 pour 6,3 %). Pour les médias (MEDIAS), saisissez une URL https:// ou laissez vide pour le visuel officiel intégré.',
         fields: [
           { name: 'key', label: 'Clé (snake_case)', kind: 'text', required: true, readOnlyOnEdit: true, placeholder: 'announcement_banner' },
-          { name: 'category', label: 'Catégorie', kind: 'text', required: true, defaultValue: 'GENERAL' },
+          {
+            name: 'category',
+            label: 'Catégorie',
+            kind: 'select',
+            required: true,
+            defaultValue: 'VITRINE',
+            options: [
+              { value: 'MODULES', label: 'MODULES — Activation fonctionnalités' },
+              { value: 'VITRINE', label: 'VITRINE — Accueil, menus & pied de page' },
+              { value: 'BAREMES_RH', label: 'BAREMES_RH — SMIG, CNPS, taux RH' },
+              { value: 'MEDIAS', label: 'MEDIAS — URLs illustrations' },
+              { value: 'GENERAL', label: 'GENERAL' },
+              { value: 'JURIDIQUE', label: 'JURIDIQUE' },
+              { value: 'EDITORIAL', label: 'EDITORIAL' },
+              { value: 'CONTACT', label: 'CONTACT' },
+              { value: 'DIFFUSION', label: 'DIFFUSION' },
+            ],
+          },
           { name: 'label', label: 'Libellé', kind: 'text', required: true, colSpan: 2 },
-          { name: 'value', label: 'Valeur', kind: 'textarea', colSpan: 2 },
-          { name: 'description', label: 'Description / usage', kind: 'textarea', colSpan: 2 },
+          { name: 'value', label: 'Valeur active', kind: 'textarea', colSpan: 2 },
+          { name: 'description', label: 'Description / consignes', kind: 'textarea', colSpan: 2 },
+        ],
+      },
+    ],
+  },
+
+  subscription_plans: {
+    publicUrl: () => '/abonnements',
+    columns: [
+      { key: 'name', label: 'Formule', kind: 'title', sortable: true },
+      { key: 'code', label: 'Code', kind: 'mono', sortable: true },
+      { key: 'billingCycle', label: 'Cycle', kind: 'badge', sortable: true },
+      { key: 'priceXof', label: 'Prix FCFA', kind: 'mono', sortable: true },
+      { key: 'priceEurDisplay', label: 'Affichage EUR', kind: 'text' },
+      { key: 'isActive', label: 'Active', kind: 'boolean', sortable: true },
+      { key: 'sortOrder', label: 'Ordre', kind: 'mono', sortable: true },
+    ],
+    bulkActions: [{ id: 'delete', label: 'Supprimer', action: 'delete', tone: 'danger' }],
+    sections: [
+      {
+        title: 'Tarification & Cycle (Synchronisé Stripe + CinetPay)',
+        description: 'Toute modification de prix est immédiatement appliquée sur la page /abonnements ainsi qu’aux nouveaux paiements CinetPay (FCFA) et Stripe (EUR).',
+        fields: [
+          { name: 'code', label: 'Code formule (ex. PRO_MONTHLY)', kind: 'text', required: true, readOnlyOnEdit: true },
+          { name: 'name', label: 'Nom commercial', kind: 'text', required: true },
+          { name: 'tagline', label: 'Accroche marketing', kind: 'text', colSpan: 2 },
+          {
+            name: 'billingCycle',
+            label: 'Cycle de facturation',
+            kind: 'select',
+            defaultValue: 'MONTHLY',
+            options: [
+              { value: 'MONTHLY', label: 'Mensuel (MONTHLY)' },
+              { value: 'ANNUAL', label: 'Annuel (ANNUAL)' },
+            ],
+          },
+          { name: 'durationDays', label: 'Durée en jours (31 ou 366)', kind: 'number', defaultValue: 31 },
+          { name: 'priceXof', label: 'Prix CinetPay en FCFA (XOF)', kind: 'number', required: true, defaultValue: 5000 },
+          { name: 'priceEurCents', label: 'Prix Stripe en centimes EUR (ex. 790 = 7,90 €)', kind: 'number', required: true, defaultValue: 790 },
+          { name: 'priceEurDisplay', label: 'Libellé prix EUR affiché', kind: 'text', required: true, placeholder: '7,90 € / mois' },
+          { name: 'badge', label: 'Badge mise en avant (optionnel)', kind: 'text', placeholder: 'Meilleur rapport qualité-prix' },
+          { name: 'sortOrder', label: 'Ordre d’affichage', kind: 'number', defaultValue: 1 },
+          { name: 'isActive', label: 'Offre active et visible publiquement', kind: 'checkbox', defaultValue: true },
+          { name: 'features', label: 'Avantages inclus (un avantage par ligne)', kind: 'lines', colSpan: 2 },
+        ],
+      },
+    ],
+  },
+
+  hr_tool_configs: {
+    publicUrl: (r) => (r.slug ? `/outils/${r.slug}` : '/outils'),
+    columns: [
+      { key: 'indexCode', label: 'N°', kind: 'mono', sortable: true },
+      { key: 'title', label: 'Outil métier RH', kind: 'title', sortable: true },
+      { key: 'shortTitle', label: 'Nom court', kind: 'text', sortable: true },
+      { key: 'legalRef', label: 'Base légale', kind: 'mono' },
+      { key: 'isActive', label: 'Actif', kind: 'boolean', sortable: true },
+      { key: 'sortOrder', label: 'Ordre', kind: 'mono', sortable: true },
+    ],
+    sections: [
+      {
+        title: 'Présentation marketing & visuel de l’outil RH',
+        fields: [
+          { name: 'slug', label: 'Identifiant URL', kind: 'text', readOnlyOnEdit: true },
+          { name: 'indexCode', label: 'Numéro affiché (ex. 01)', kind: 'text', required: true },
+          { name: 'title', label: 'Titre complet', kind: 'text', required: true, colSpan: 2 },
+          { name: 'shortTitle', label: 'Libellé court (onglet & méga-menu)', kind: 'text', required: true },
+          { name: 'ctaLabel', label: 'Libellé du bouton d’action', kind: 'text', required: true },
+          { name: 'legalRef', label: 'Référence juridique affichée', kind: 'text', required: true, colSpan: 2 },
+          { name: 'audience', label: 'Public cible', kind: 'text', required: true },
+          { name: 'sortOrder', label: 'Ordre d’affichage', kind: 'number', defaultValue: 1 },
+          { name: 'tagline', label: 'Accroche principale', kind: 'textarea', required: true, colSpan: 2 },
+          { name: 'benefit', label: 'Bénéfices détaillés', kind: 'textarea', required: true, colSpan: 2 },
+          { name: 'imageUrl', label: 'URL d’illustration personnalisée (https://, laisser vide = visuel intégré)', kind: 'text', colSpan: 2 },
+          { name: 'isActive', label: 'Outil actif et visible sur le site', kind: 'checkbox', defaultValue: true, colSpan: 2 },
+        ],
+      },
+    ],
+  },
+
+  cms_pages: {
+    publicUrl: (r) => (r.slug ? `/${r.slug}` : null),
+    columns: [
+      { key: 'title', label: 'Titre de la page', kind: 'title', sortable: true },
+      { key: 'slug', label: 'Adresse (/slug)', kind: 'mono', sortable: true },
+      { key: 'eyebrow', label: 'Surtitre', kind: 'text' },
+      { key: 'updatedBy', label: 'Modifiée par', kind: 'text' },
+      { key: 'updatedAt', label: 'Mise à jour', kind: 'date', sortable: true },
+    ],
+    bulkActions: [{ id: 'delete', label: 'Supprimer', action: 'delete', tone: 'danger' }],
+    sections: [
+      {
+        title: 'En-tête et contenu structuré de la page institutionnelle',
+        description: 'Modifiez les textes des pages À propos (/a-propos), Méthodologie (/methodologie), Aide (/aide), Contact (/contact), CGU (/cgu) et Confidentialité (/confidentialite).',
+        fields: [
+          { name: 'slug', label: 'Slug URL (ex. a-propos, methodologie, cgu, confidentialite)', kind: 'text', required: true, readOnlyOnEdit: true },
+          { name: 'eyebrow', label: 'Surtitre éditorial', kind: 'text' },
+          { name: 'title', label: 'Titre principal (H1)', kind: 'text', required: true, colSpan: 2 },
+          { name: 'lead', label: 'Paragraphe d’introduction', kind: 'textarea', colSpan: 2 },
+          {
+            name: 'sections',
+            label: 'Sections de la page (JSON : [{"heading":"...", "body":"...", "bullets":["..."]}])',
+            kind: 'json',
+            colSpan: 2,
+          },
         ],
       },
     ],
@@ -1178,5 +1326,20 @@ export const RESOURCE_BLUEPRINTS: Record<Exclude<AdminResourceKey, 'dashboard'>,
         ],
       },
     ],
+  },
+
+  newsletter_subscribers: {
+    columns: [
+      { key: 'email', label: 'Adresse e-mail', kind: 'title', sortable: true },
+      { key: 'status', label: 'Statut', kind: 'badge', sortable: true },
+      { key: 'source', label: 'Source', kind: 'mono', sortable: true },
+      { key: 'subscribedAt', label: 'Inscrit le', kind: 'date', sortable: true },
+    ],
+    tabs: [
+      { id: 'all', label: 'Tous' },
+      { id: 'actif', label: 'Actifs', filterField: 'status', filterValue: 'ACTIF' },
+    ],
+    bulkActions: [{ id: 'delete', label: 'Supprimer', action: 'delete', tone: 'danger' }],
+    sections: [],
   },
 };

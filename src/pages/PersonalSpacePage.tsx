@@ -19,28 +19,14 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { FEATURES } from '../config/features';
 import { Breadcrumbs, CATEGORY_LABELS } from '../components/LegalBadges';
+import { EmailPasswordAuthForm } from '../components/EmailPasswordAuthForm';
 import { formatFrenchDate } from '../lib/versionDiff';
 import type { LegalAlertItem, UserProfile } from '../types/legal';
 
 export function AuthPage({ mode }: { mode: 'connexion' | 'inscription' }) {
-  const { signInWithGoogle, user, authError } = useApp();
+  const { user, isAdminUser } = useApp();
   const navigate = useNavigate();
-  const [submitting, setSubmitting] = useState(false);
-  const [localError, setLocalError] = useState<string | null>(null);
-
-  const handleGoogleAuth = async () => {
-    setLocalError(null);
-    setSubmitting(true);
-    const res = await signInWithGoogle();
-    setSubmitting(false);
-    if (!res.ok) {
-      setLocalError(res.error || 'Connexion impossible.');
-      return;
-    }
-    navigate('/espace-personnel');
-  };
 
   return (
     <div className="max-w-lg mx-auto px-4 sm:px-6 py-10">
@@ -53,10 +39,14 @@ export function AuthPage({ mode }: { mode: 'connexion' | 'inscription' }) {
 
       <div className="g-card-elevated p-6 sm:p-8">
         <h1 className="font-serif text-3xl font-semibold text-foreground">
-          {mode === 'connexion' ? 'Connexion à votre espace personnel' : 'Activer votre espace personnel Socialeg'}
+          {mode === 'connexion'
+            ? 'Connexion à votre espace personnel'
+            : 'Créer votre compte Socialeg'}
         </h1>
         <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-          Connectez-vous avec votre compte Google pour synchroniser vos favoris juridiques, dossiers thématiques, annotations et alertes de veille sociale.
+          {mode === 'connexion'
+            ? 'Accédez à vos favoris juridiques, dossiers thématiques, simulations RH et alertes de veille sociale.'
+            : 'Inscrivez-vous en quelques secondes avec votre adresse courriel ou votre compte Google.'}
         </p>
 
         {user ? (
@@ -71,7 +61,7 @@ export function AuthPage({ mode }: { mode: 'connexion' | 'inscription' }) {
               >
                 Accéder à mon espace →
               </Link>
-              {user.role !== 'UTILISATEUR' && (
+              {isAdminUser && (
                 <Link
                   to="/administration"
                   className="px-4 py-2 text-xs font-medium bg-primary-subtle text-primary rounded-md hover:bg-primary-subtle-hover hover:text-primary hover:no-underline"
@@ -83,24 +73,20 @@ export function AuthPage({ mode }: { mode: 'connexion' | 'inscription' }) {
           </div>
         ) : (
           <div className="mt-6 space-y-4">
-            {(localError || authError) && (
-              <p role="alert" className="text-xs text-status-danger bg-status-danger-subtle px-3 py-2.5 rounded-md">
-                {localError || authError}
-              </p>
-            )}
+            <EmailPasswordAuthForm
+              initialMode={mode}
+              allowRegistration={true}
+              contextLabel="public"
+              onModeChange={(next) => {
+                navigate(next === 'connexion' ? '/connexion' : '/inscription', { replace: true });
+              }}
+              onAuthenticated={() => {
+                navigate('/espace-personnel');
+              }}
+            />
 
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={handleGoogleAuth}
-              className="w-full py-3 px-4 text-sm font-medium bg-primary text-white rounded-md hover:bg-primary-hover disabled:opacity-60 flex items-center justify-center gap-2.5 cursor-pointer"
-            >
-              <User className="w-4 h-4" aria-hidden="true" />
-              <span>{submitting ? 'Authentification en cours…' : 'Continuer avec Google'}</span>
-            </button>
-
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Votre profil est synchronisé de façon sécurisée. Les membres habilités du comité éditorial accèdent automatiquement au back-office selon leur rôle attribué.
+            <p className="text-xs text-muted-foreground leading-relaxed pt-1">
+              Votre profil est synchronisé de façon sécurisée. Les membres pré-autorisés de l’équipe éditoriale définissent leur mot de passe directement lors de leur première connexion.
             </p>
           </div>
         )}
@@ -114,9 +100,11 @@ export function PersonalSpacePage() {
   const navigate = useNavigate();
   const {
     user,
+    isAdminUser,
     hasProAccess,
     signOut,
     updateOwnProfile,
+    changePassword,
     requestPasswordReset,
     deleteOwnAccount,
     bookmarks,
@@ -138,19 +126,24 @@ export function PersonalSpacePage() {
     payments,
     cancelActiveSubscription,
     offlineSavedIds,
+    expertsEnabled,
   } = useApp();
 
-  const initialTab = location.pathname.endsWith('/favoris')
-    ? 'favoris'
-    : location.pathname.endsWith('/collections')
-      ? 'collections'
-      : location.pathname.endsWith('/alertes')
-        ? 'alertes'
-        : location.pathname.endsWith('/compte')
-          ? 'compte'
-          : 'apercu';
+  const resolveTabFromPath = (pathname: string): 'apercu' | 'favoris' | 'collections' | 'alertes' | 'compte' => {
+    if (pathname === '/profil' || pathname.endsWith('/compte')) return 'compte';
+    if (pathname.endsWith('/favoris')) return 'favoris';
+    if (pathname.endsWith('/collections')) return 'collections';
+    if (pathname.endsWith('/alertes')) return 'alertes';
+    return 'apercu';
+  };
 
-  const [activeTab, setActiveTab] = useState<'apercu' | 'favoris' | 'collections' | 'alertes' | 'compte'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'apercu' | 'favoris' | 'collections' | 'alertes' | 'compte'>(
+    resolveTabFromPath(location.pathname)
+  );
+
+  useEffect(() => {
+    setActiveTab(resolveTabFromPath(location.pathname));
+  }, [location.pathname]);
   const [colName, setColName] = useState('');
   const [colDesc, setColDesc] = useState('');
   const [alertTopic, setAlertTopic] = useState('');
@@ -165,6 +158,11 @@ export function PersonalSpacePage() {
   const [profileAvatar, setProfileAvatar] = useState(user?.avatarUrl || '');
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMsg, setProfileMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const [currentPwd, setCurrentPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmPwd, setConfirmPwd] = useState('');
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdMsg, setPwdMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const [resetMsg, setResetMsg] = useState<string | null>(null);
   const [cancelSubMsg, setCancelSubMsg] = useState<string | null>(null);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -219,6 +217,41 @@ export function PersonalSpacePage() {
       setProfileMsg({ tone: 'ok', text: 'Profil mis à jour et enregistré dans PostgreSQL.' });
     } else {
       setProfileMsg({ tone: 'err', text: res.error || 'Mise à jour impossible.' });
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdMsg(null);
+    if (newPwd.length < 8 || !/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(newPwd) || !/\d/.test(newPwd)) {
+      setPwdMsg({
+        tone: 'err',
+        text: 'Le nouveau mot de passe doit contenir au moins 8 caractères, une lettre et un chiffre.',
+      });
+      return;
+    }
+    if (newPwd !== confirmPwd) {
+      setPwdMsg({ tone: 'err', text: 'Les deux mots de passe ne correspondent pas.' });
+      return;
+    }
+    setPwdSaving(true);
+    const res = await changePassword({
+      currentPassword: user?.hasPassword ? currentPwd : undefined,
+      newPassword: newPwd,
+    });
+    setPwdSaving(false);
+    if (res.ok) {
+      setCurrentPwd('');
+      setNewPwd('');
+      setConfirmPwd('');
+      setPwdMsg({
+        tone: 'ok',
+        text: user?.hasPassword
+          ? 'Votre mot de passe a été modifié avec succès.'
+          : 'Mot de passe enregistré. Vous pouvez désormais vous connecter par e-mail et mot de passe.',
+      });
+    } else {
+      setPwdMsg({ tone: 'err', text: res.error || 'Modification impossible.' });
     }
   };
 
@@ -484,15 +517,17 @@ export function PersonalSpacePage() {
               </div>
             </div>
 
-            <div className="g-card p-5 space-y-2 text-xs">
-              <h2 className="uppercase tracking-[0.12em] font-semibold text-foreground">Accès éditorial</h2>
-              <p className="text-muted-foreground">
-                Vous êtes juriste validateur ou administrateur documentaire Socialeg ?
-              </p>
-              <Link to="/administration" className="inline-block text-primary font-medium hover:underline">
-                Ouvrir le back-office éditorial →
-              </Link>
-            </div>
+            {isAdminUser && (
+              <div className="g-card p-5 space-y-2 text-xs">
+                <h2 className="uppercase tracking-[0.12em] font-semibold text-foreground">Accès éditorial</h2>
+                <p className="text-muted-foreground">
+                  Accédez à l’interface d’administration documentaire Socialeg Studio.
+                </p>
+                <Link to="/administration" className="inline-block text-primary font-medium hover:underline">
+                  Ouvrir le back-office éditorial →
+                </Link>
+              </div>
+            )}
           </aside>
         </div>
       )}
@@ -735,7 +770,7 @@ export function PersonalSpacePage() {
               {!user ? (
                 <div className="bg-surface-secondary rounded-lg p-5 space-y-3">
                   <p className="text-sm text-foreground">
-                    {FEATURES.EXPERTS_ENABLED
+                    {expertsEnabled
                       ? 'Connectez-vous pour gérer votre profil, votre abonnement Socialeg Pro et vos rendez-vous experts.'
                       : 'Connectez-vous pour gérer votre profil, vos préférences et votre abonnement Socialeg Pro.'}
                   </p>
@@ -908,7 +943,7 @@ export function PersonalSpacePage() {
             )}
 
             {/* Appointments Summary */}
-            {FEATURES.EXPERTS_ENABLED && user && (
+            {expertsEnabled && user && (
               <section className="g-card p-6">
                 <div className="flex items-center justify-between gap-2 mb-4">
                   <h2 className="font-serif text-xl font-semibold text-foreground flex items-center gap-2">
@@ -1026,22 +1061,94 @@ export function PersonalSpacePage() {
 
             {/* Security & RGPD */}
             {user && (
-              <section className="g-card p-6 space-y-4">
+              <section className="g-card p-6 space-y-5">
                 <h2 className="text-xs uppercase tracking-[0.12em] font-semibold text-foreground">
                   Sécurité & Droits RGPD
                 </h2>
 
-                <div className="space-y-2">
+                <form onSubmit={handleChangePassword} className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                      <KeyRound className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                      <span>{user.hasPassword ? 'Modifier mon mot de passe' : 'Définir un mot de passe'}</span>
+                    </p>
+                    <span className="text-[11px] text-muted-foreground">
+                      {user.hasPassword ? 'Actif' : 'Google uniquement'}
+                    </span>
+                  </div>
+
+                  {user.hasPassword && (
+                    <input
+                      type="password"
+                      value={currentPwd}
+                      onChange={(e) => setCurrentPwd(e.target.value)}
+                      placeholder="Mot de passe actuel"
+                      autoComplete="current-password"
+                      required
+                      className="w-full px-3 py-2 text-xs bg-surface border border-border rounded-md focus:outline-none focus:border-primary"
+                    />
+                  )}
+
+                  <input
+                    type="password"
+                    value={newPwd}
+                    onChange={(e) => setNewPwd(e.target.value)}
+                    placeholder="Nouveau mot de passe (8 car., lettre + chiffre)"
+                    autoComplete="new-password"
+                    required
+                    className="w-full px-3 py-2 text-xs bg-surface border border-border rounded-md focus:outline-none focus:border-primary"
+                  />
+
+                  <input
+                    type="password"
+                    value={confirmPwd}
+                    onChange={(e) => setConfirmPwd(e.target.value)}
+                    placeholder="Confirmer le nouveau mot de passe"
+                    autoComplete="new-password"
+                    required
+                    className="w-full px-3 py-2 text-xs bg-surface border border-border rounded-md focus:outline-none focus:border-primary"
+                  />
+
+                  {pwdMsg && (
+                    <p
+                      className={`text-xs px-2.5 py-2 rounded-md ${
+                        pwdMsg.tone === 'ok'
+                          ? 'text-status-success bg-status-success-subtle'
+                          : 'text-status-danger bg-status-danger-subtle'
+                      }`}
+                    >
+                      {pwdMsg.text}
+                    </p>
+                  )}
+
                   <button
-                    type="button"
-                    onClick={handlePasswordReset}
-                    className="w-full g-btn-tonal inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-medium cursor-pointer"
+                    type="submit"
+                    disabled={pwdSaving}
+                    className="w-full g-btn-tonal inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-60"
                   >
                     <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Réinitialiser mon mot de passe par e-mail</span>
+                    <span>
+                      {pwdSaving
+                        ? 'Enregistrement…'
+                        : user.hasPassword
+                          ? 'Mettre à jour le mot de passe'
+                          : 'Activer la connexion par mot de passe'}
+                    </span>
                   </button>
-                  {resetMsg && <p className="text-xs text-primary">{resetMsg}</p>}
-                </div>
+                </form>
+
+                {user.authProvider !== 'EMAIL' && (
+                  <div className="pt-3 border-t border-border-subtle space-y-2">
+                    <button
+                      type="button"
+                      onClick={handlePasswordReset}
+                      className="w-full text-xs text-muted-foreground hover:text-primary text-left cursor-pointer"
+                    >
+                      Envoyer un lien de réinitialisation Google / Firebase →
+                    </button>
+                    {resetMsg && <p className="text-xs text-primary">{resetMsg}</p>}
+                  </div>
+                )}
 
                 <div className="pt-4 border-t border-border-subtle space-y-2">
                   <p className="text-xs text-muted-foreground leading-relaxed">

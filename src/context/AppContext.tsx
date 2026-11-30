@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   onAuthStateChanged,
   sendPasswordResetEmail,
@@ -7,6 +7,7 @@ import {
   type User as FirebaseUser,
 } from 'firebase/auth';
 import { auth, googleAuthProvider } from '../lib/firebase';
+import { FEATURES } from '../config/features';
 import { LEGAL_CODES } from '../data/codesData';
 import { LEGAL_DOCUMENTS } from '../data/legislationData';
 import { COLLECTIVE_AGREEMENTS, COURT_DECISIONS, INTERNATIONAL_INSTRUMENTS } from '../data/collectiveAndIntlData';
@@ -19,15 +20,26 @@ import {
   REAL_NEWS_ARTICLES,
 } from '../data/editorialExtrasData';
 import { GLOSSARY_ENTRIES, OFFICIAL_SOURCES } from '../data/sources';
+import {
+  DEFAULT_CMS_PAGES,
+  DEFAULT_HR_TOOL_CONFIGS,
+  isModuleEnabled,
+  resolveHrRatesFromSettings,
+} from '../data/cmsDefaults';
+import { resolveEditorialMedia, type EditorialMediaMap } from '../lib/editorialMedia';
+import { isAuthorizedAdminUser } from '../lib/notificationsUtils';
 import type {
   AppNotification,
   BookmarkItem,
+  CmsPageRecord,
   CollectiveAgreement,
   CourtDecision,
   EditorialCategory,
   ErrorReportItem,
   ExpertAppointment,
   GlossaryEntry,
+  HrRatesOverride,
+  HrToolConfigRecord,
   InternationalInstrument,
   LegalAlertItem,
   LegalAnalysis,
@@ -76,9 +88,39 @@ export interface PaymentGatewaysStatus {
 interface AppContextValue {
   user: UserProfile | null;
   hasProAccess: boolean;
+  isAdminUser: boolean;
   authLoading: boolean;
   authError: string | null;
   signInWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
+  checkEmailSetupStatus: (
+    email: string
+  ) => Promise<{ requiresPasswordSetup: boolean; email?: string; suggestedName?: string }>;
+  signInWithPassword: (
+    email: string,
+    password: string
+  ) => Promise<{
+    ok: boolean;
+    requiresPasswordSetup?: boolean;
+    email?: string;
+    suggestedName?: string;
+    error?: string;
+  }>;
+  registerWithPassword: (payload: {
+    name: string;
+    email: string;
+    password: string;
+    organization?: string;
+    profileType?: UserProfile['profileType'];
+  }) => Promise<{ ok: boolean; error?: string }>;
+  setupFirstPassword: (payload: {
+    email: string;
+    password: string;
+    name?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  changePassword: (payload: {
+    currentPassword?: string;
+    newPassword: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<void>;
   getIdToken: () => Promise<string | null>;
@@ -111,13 +153,31 @@ interface AppContextValue {
   plans: SubscriptionPlanInfo[];
   paymentGatewaysStatus: PaymentGatewaysStatus;
   siteSettings: Record<string, string>;
+  cmsPages: CmsPageRecord[];
+  hrTools: HrToolConfigRecord[];
+  hrRates: Required<HrRatesOverride>;
+  editorialMedia: EditorialMediaMap;
+  expertsEnabled: boolean;
+  toolsEnabled: boolean;
+  subscriptionsEnabled: boolean;
   refreshPublicCorpus: () => Promise<void>;
 
   // Notifications, appointments, billing
   notifications: AppNotification[];
   unreadNotificationsCount: number;
+  mutedNotificationCategories: AppNotification['category'][];
+  toggleNotificationCategoryMute: (category: AppNotification['category']) => void;
+  refreshNotifications: () => Promise<void>;
   markNotificationRead: (notificationId: string) => Promise<void>;
+  markNotificationUnread: (notificationId: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
+  deleteNotification: (notificationId: string) => Promise<{ ok: boolean; error?: string }>;
+  broadcastNotification: (payload: {
+    title: string;
+    body: string;
+    category: AppNotification['category'];
+    linkPath?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
 
   appointments: ExpertAppointment[];
   createAppointment: (payload: {
@@ -276,6 +336,7 @@ function writeLS(key: string, value: unknown): void {
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const firebaseUserRef = useRef<FirebaseUser | null>(null);
   const idTokenRef = useRef<string | null>(null);
+  const customTokenRef = useRef<string | null>(null);
 
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -312,12 +373,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     cinetpayConfigured: false,
   });
   const [siteSettings, setSiteSettings] = useState<Record<string, string>>({});
+  const [cmsPages, setCmsPages] = useState<CmsPageRecord[]>(DEFAULT_CMS_PAGES);
+  const [hrTools, setHrTools] = useState<HrToolConfigRecord[]>(DEFAULT_HR_TOOL_CONFIGS);
 
   // Notifications, appointments, subscriptions & payments
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [guestReadNotifIds, setGuestReadNotifIds] = useState<string[]>(() =>
     readLS<string[]>('read_notifications', [])
   );
+  const [mutedNotificationCategories, setMutedNotificationCategories] = useState<AppNotification['category'][]>(() =>
+    readLS<AppNotification['category'][]>('muted_notification_categories', [])
+  );
+  const knownNotifIdsRef = useRef<Set<string>>(new Set());
   const [appointments, setAppointments] = useState<ExpertAppointment[]>([]);
   const [subscriptions, setSubscriptions] = useState<SubscriptionRecord[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
@@ -400,7 +467,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const isSavedOffline = useCallback((id: string) => offlineSavedIds.includes(id), [offlineSavedIds]);
 
+  const hasActiveAuth = useCallback(
+    () => Boolean(firebaseUserRef.current || customTokenRef.current),
+    []
+  );
+
   const getIdToken = useCallback(async (): Promise<string | null> => {
+    if (customTokenRef.current) {
+      return customTokenRef.current;
+    }
     const fbUser = firebaseUserRef.current || auth.currentUser;
     if (!fbUser) {
       idTokenRef.current = null;
@@ -451,9 +526,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (Array.isArray(data.analyses)) setAnalyses(data.analyses);
       if (Array.isArray(data.magazines)) setMagazines(data.magazines);
       if (Array.isArray(data.plans) && data.plans.length > 0) setPlans(data.plans);
+      if (Array.isArray(data.cmsPages) && data.cmsPages.length > 0) setCmsPages(data.cmsPages);
+      if (Array.isArray(data.hrTools) && data.hrTools.length > 0) setHrTools(data.hrTools);
       if (data.paymentGatewaysStatus) setPaymentGatewaysStatus(data.paymentGatewaysStatus);
       if (data.settings && typeof data.settings === 'object') setSiteSettings(data.settings);
-      if (Array.isArray(data.notifications) && !firebaseUserRef.current) {
+      if (Array.isArray(data.notifications) && !hasActiveAuth()) {
         setNotifications(
           data.notifications.map((n: AppNotification) => ({
             ...n,
@@ -466,44 +543,102 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [guestReadNotifIds]);
 
-  const syncAuthenticatedUser = useCallback(async (fbUser: FirebaseUser, forceRefresh = false) => {
-    try {
-      const token = await fbUser.getIdToken(forceRefresh);
-      idTokenRef.current = token;
-      const res = await fetch('/api/v1/me', {
-        cache: 'no-store',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        setAuthError(err.error || 'Impossible de synchroniser votre compte.');
-        setUser(null);
-        return;
-      }
-      const data = await res.json();
-      setUser(data.profile as UserProfile);
-      setAuthError(null);
-      if (data.workspace) {
-        setBookmarks(data.workspace.bookmarks || []);
-        setCollections(data.workspace.collections || []);
-        setAlerts(data.workspace.alerts || []);
-        setSavedSearches(data.workspace.savedSearches || []);
-        setNotes(data.workspace.notes || {});
-      }
-      if (Array.isArray(data.appointments)) setAppointments(data.appointments);
-      if (Array.isArray(data.subscriptions)) setSubscriptions(data.subscriptions);
-      if (Array.isArray(data.payments)) setPayments(data.payments);
-      if (Array.isArray(data.notifications)) setNotifications(data.notifications);
-    } catch {
-      setAuthError('Erreur de connexion au serveur d’authentification.');
+  const applyAuthenticatedBundle = useCallback((data: any, customToken?: string) => {
+    if (customToken) {
+      customTokenRef.current = customToken;
     }
+    if (data?.profile) {
+      setUser(data.profile as UserProfile);
+    }
+    setAuthError(null);
+    if (data?.workspace) {
+      setBookmarks(data.workspace.bookmarks || []);
+      setCollections(data.workspace.collections || []);
+      setAlerts(data.workspace.alerts || []);
+      setSavedSearches(data.workspace.savedSearches || []);
+      setNotes(data.workspace.notes || {});
+    }
+    if (Array.isArray(data?.appointments)) setAppointments(data.appointments);
+    if (Array.isArray(data?.subscriptions)) setSubscriptions(data.subscriptions);
+    if (Array.isArray(data?.payments)) setPayments(data.payments);
+    if (Array.isArray(data?.notifications)) setNotifications(data.notifications);
   }, []);
 
+  const clearAuthenticatedState = useCallback(() => {
+    setUser(null);
+    setAppointments([]);
+    setSubscriptions([]);
+    setPayments([]);
+    setBookmarks(readLS<BookmarkItem[]>('bookmarks', []));
+    setCollections(readLS<UserCollection[]>('collections', []));
+    setAlerts(readLS<LegalAlertItem[]>('alerts', []));
+    setSavedSearches(readLS<SavedSearchItem[]>('saved_searches', []));
+    setNotes(readLS<Record<string, string>>('notes', {}));
+  }, []);
+
+  const syncAuthenticatedUser = useCallback(
+    async (fbUser: FirebaseUser, forceRefresh = false) => {
+      try {
+        customTokenRef.current = null;
+        const token = await fbUser.getIdToken(forceRefresh);
+        idTokenRef.current = token;
+        const res = await fetch('/api/v1/me', {
+          cache: 'no-store',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          setAuthError(err.error || 'Impossible de synchroniser votre compte.');
+          setUser(null);
+          return;
+        }
+        const data = await res.json();
+        applyAuthenticatedBundle(data);
+      } catch {
+        setAuthError('Erreur de connexion au serveur d’authentification.');
+      }
+    },
+    [applyAuthenticatedBundle]
+  );
+
+  const restoreCookieSession = useCallback(async (): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/v1/auth/session', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (data?.authenticated && typeof data.token === 'string' && data.profile) {
+        applyAuthenticatedBundle(data, data.token);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }, [applyAuthenticatedBundle]);
+
   const refreshSession = useCallback(async () => {
+    if (customTokenRef.current) {
+      try {
+        const res = await fetch('/api/v1/me', {
+          cache: 'no-store',
+          headers: { Authorization: `Bearer ${customTokenRef.current}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          applyAuthenticatedBundle(data);
+        }
+      } catch {
+        // keep current state
+      }
+      return;
+    }
     const fbUser = firebaseUserRef.current || auth.currentUser;
     if (!fbUser) return;
     await syncAuthenticatedUser(fbUser, true);
-  }, [syncAuthenticatedUser]);
+  }, [applyAuthenticatedBundle, syncAuthenticatedUser]);
 
   useEffect(() => {
     refreshPublicCorpus();
@@ -514,22 +649,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       firebaseUserRef.current = fbUser;
       if (fbUser) {
         await syncAuthenticatedUser(fbUser);
-      } else {
+      } else if (!customTokenRef.current) {
         idTokenRef.current = null;
-        setUser(null);
-        setAppointments([]);
-        setSubscriptions([]);
-        setPayments([]);
-        setBookmarks(readLS<BookmarkItem[]>('bookmarks', []));
-        setCollections(readLS<UserCollection[]>('collections', []));
-        setAlerts(readLS<LegalAlertItem[]>('alerts', []));
-        setSavedSearches(readLS<SavedSearchItem[]>('saved_searches', []));
-        setNotes(readLS<Record<string, string>>('notes', {}));
+        const restored = await restoreCookieSession();
+        if (!restored) {
+          clearAuthenticatedState();
+        }
       }
       setAuthLoading(false);
     });
     return () => unsub();
-  }, [syncAuthenticatedUser]);
+  }, [syncAuthenticatedUser, restoreCookieSession, clearAuthenticatedState]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
@@ -549,15 +679,162 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [syncAuthenticatedUser]);
 
+  const checkEmailSetupStatus = useCallback(async (email: string) => {
+    try {
+      const res = await fetch('/api/v1/auth/check-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) return { requiresPasswordSetup: false };
+      const data = await res.json();
+      return {
+        requiresPasswordSetup: Boolean(data.requiresPasswordSetup),
+        email: data.email,
+        suggestedName: data.suggestedName,
+      };
+    } catch {
+      return { requiresPasswordSetup: false };
+    }
+  }, []);
+
+  const signInWithPassword = useCallback(
+    async (email: string, password: string) => {
+      setAuthError(null);
+      try {
+        const res = await fetch('/api/v1/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data?.requiresPasswordSetup) {
+          return {
+            ok: false,
+            requiresPasswordSetup: true,
+            email: data.email || email,
+            suggestedName: data.suggestedName || '',
+          };
+        }
+        if (!res.ok) {
+          const msg = data.error || 'Identifiants invalides.';
+          setAuthError(msg);
+          return { ok: false, error: msg };
+        }
+        if (typeof data.token === 'string') {
+          applyAuthenticatedBundle(data, data.token);
+        }
+        return { ok: true };
+      } catch {
+        const msg = 'Erreur réseau lors de la connexion.';
+        setAuthError(msg);
+        return { ok: false, error: msg };
+      }
+    },
+    [applyAuthenticatedBundle]
+  );
+
+  const registerWithPassword = useCallback(
+    async (payload: {
+      name: string;
+      email: string;
+      password: string;
+      organization?: string;
+      profileType?: UserProfile['profileType'];
+    }) => {
+      setAuthError(null);
+      try {
+        const res = await fetch('/api/v1/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = data.error || 'Impossible de créer le compte.';
+          setAuthError(msg);
+          return { ok: false, error: msg };
+        }
+        if (typeof data.token === 'string') {
+          applyAuthenticatedBundle(data, data.token);
+        }
+        return { ok: true };
+      } catch {
+        const msg = 'Erreur réseau lors de la création du compte.';
+        setAuthError(msg);
+        return { ok: false, error: msg };
+      }
+    },
+    [applyAuthenticatedBundle]
+  );
+
+  const setupFirstPassword = useCallback(
+    async (payload: { email: string; password: string; name?: string }) => {
+      setAuthError(null);
+      try {
+        const res = await fetch('/api/v1/auth/setup-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = data.error || 'Impossible d’enregistrer votre mot de passe.';
+          setAuthError(msg);
+          return { ok: false, error: msg };
+        }
+        if (typeof data.token === 'string') {
+          applyAuthenticatedBundle(data, data.token);
+        }
+        return { ok: true };
+      } catch {
+        const msg = 'Erreur réseau lors de la configuration du mot de passe.';
+        setAuthError(msg);
+        return { ok: false, error: msg };
+      }
+    },
+    [applyAuthenticatedBundle]
+  );
+
+  const changePassword = useCallback(
+    async (payload: { currentPassword?: string; newPassword: string }) => {
+      if (!hasActiveAuth()) return { ok: false, error: 'Non authentifié.' };
+      try {
+        const res = await authFetch('/api/v1/me/change-password', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return { ok: false, error: data.error || 'Modification du mot de passe impossible.' };
+        }
+        if (data.profile) {
+          setUser(data.profile as UserProfile);
+        }
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Erreur réseau lors de la mise à jour du mot de passe.' };
+      }
+    },
+    [authFetch, hasActiveAuth]
+  );
+
   const signOut = useCallback(async () => {
-    await firebaseSignOut(auth);
+    await fetch('/api/v1/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    }).catch(() => {});
+    await firebaseSignOut(auth).catch(() => {});
     firebaseUserRef.current = null;
     idTokenRef.current = null;
-    setUser(null);
-    setAppointments([]);
-    setSubscriptions([]);
-    setPayments([]);
-  }, []);
+    customTokenRef.current = null;
+    clearAuthenticatedState();
+  }, [clearAuthenticatedState]);
 
   const updateOwnProfile = useCallback(
     async (payload: {
@@ -567,7 +844,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       avatarUrl?: string | null;
       profileType?: UserProfile['profileType'];
     }) => {
-      if (!firebaseUserRef.current) return { ok: false, error: 'Non authentifié.' };
+      if (!hasActiveAuth()) return { ok: false, error: 'Non authentifié.' };
       try {
         const res = await authFetch('/api/v1/me', {
           method: 'PATCH',
@@ -581,7 +858,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: 'Erreur réseau.' };
       }
     },
-    [authFetch]
+    [authFetch, hasActiveAuth]
   );
 
   const requestPasswordReset = useCallback(async () => {
@@ -596,7 +873,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   const deleteOwnAccount = useCallback(async () => {
-    if (!firebaseUserRef.current) return { ok: false, error: 'Non authentifié.' };
+    if (!hasActiveAuth()) return { ok: false, error: 'Non authentifié.' };
     try {
       const res = await authFetch('/api/v1/me', { method: 'DELETE' });
       const data = await res.json().catch(() => ({}));
@@ -604,19 +881,90 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await firebaseSignOut(auth).catch(() => {});
       firebaseUserRef.current = null;
       idTokenRef.current = null;
-      setUser(null);
+      customTokenRef.current = null;
+      clearAuthenticatedState();
       return { ok: true };
     } catch {
       return { ok: false, error: 'Erreur réseau lors de la suppression.' };
     }
-  }, [authFetch]);
+  }, [authFetch, hasActiveAuth, clearAuthenticatedState]);
+
+  const toggleNotificationCategoryMute = useCallback((category: AppNotification['category']) => {
+    setMutedNotificationCategories((prev) => {
+      const next = prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category];
+      writeLS('muted_notification_categories', next);
+      return next;
+    });
+  }, []);
+
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const res = hasActiveAuth()
+        ? await authFetch('/api/v1/notifications')
+        : await fetch('/api/v1/notifications');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!Array.isArray(data.items)) return;
+
+      const normalized: AppNotification[] = hasActiveAuth()
+        ? data.items
+        : data.items.map((n: AppNotification) => ({
+            ...n,
+            isRead: guestReadNotifIds.includes(n.id),
+          }));
+
+      // Trigger browser Web Notification if opted in and a brand-new unread notification arrives
+      if (knownNotifIdsRef.current.size > 0 && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        const freshlyArrived = normalized.filter(
+          (n) => !knownNotifIdsRef.current.has(n.id) && !n.isRead && !mutedNotificationCategories.includes(n.category)
+        );
+        for (const n of freshlyArrived.slice(0, 2)) {
+          try {
+            new Notification(n.title, {
+              body: n.body,
+              icon: '/images/socialeg-logo-scl.jpg',
+              tag: n.id,
+            });
+          } catch {
+            // Ignore restricted iframe Notification exceptions
+          }
+        }
+      }
+
+      knownNotifIdsRef.current = new Set(normalized.map((n) => n.id));
+      setNotifications(normalized);
+    } catch {
+      // Ignore transient network errors
+    }
+  }, [authFetch, hasActiveAuth, guestReadNotifIds, mutedNotificationCategories]);
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshNotifications();
+      }
+    }, 45_000);
+    const handleFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshNotifications();
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleFocus);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleFocus);
+    };
+  }, [refreshNotifications]);
 
   const markNotificationRead = useCallback(
     async (notificationId: string) => {
-      if (firebaseUserRef.current) {
+      setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, isRead: true } : n)));
+      if (hasActiveAuth()) {
         const res = await authFetch('/api/v1/me/notifications/read', {
           method: 'POST',
-          body: JSON.stringify({ notificationId }),
+          body: JSON.stringify({ notificationId, read: true }),
         });
         if (res.ok) {
           const data = await res.json();
@@ -629,16 +977,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         writeLS('read_notifications', next);
         return next;
       });
-      setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, isRead: true } : n)));
     },
-    [authFetch]
+    [authFetch, hasActiveAuth]
+  );
+
+  const markNotificationUnread = useCallback(
+    async (notificationId: string) => {
+      setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, isRead: false } : n)));
+      if (hasActiveAuth()) {
+        const res = await authFetch('/api/v1/me/notifications/read', {
+          method: 'POST',
+          body: JSON.stringify({ notificationId, read: false }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.notifications)) setNotifications(data.notifications);
+        }
+        return;
+      }
+      setGuestReadNotifIds((prev) => {
+        const next = prev.filter((id) => id !== notificationId);
+        writeLS('read_notifications', next);
+        return next;
+      });
+    },
+    [authFetch, hasActiveAuth]
   );
 
   const markAllNotificationsRead = useCallback(async () => {
-    if (firebaseUserRef.current) {
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    if (hasActiveAuth()) {
       const res = await authFetch('/api/v1/me/notifications/read', {
         method: 'POST',
-        body: JSON.stringify({}),
+        body: JSON.stringify({ read: true }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -649,8 +1020,67 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const allIds = notifications.map((n) => n.id);
     setGuestReadNotifIds(allIds);
     writeLS('read_notifications', allIds);
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-  }, [authFetch, notifications]);
+  }, [authFetch, hasActiveAuth, notifications]);
+
+  const deleteNotification = useCallback(
+    async (notificationId: string) => {
+      if (!hasActiveAuth()) {
+        return { ok: false, error: 'Connectez-vous pour gérer vos notifications personnelles.' };
+      }
+      try {
+        const res = await authFetch(`/api/v1/me/notifications/${encodeURIComponent(notificationId)}`, {
+          method: 'DELETE',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return { ok: false, error: data.error || 'Suppression impossible.' };
+        }
+        if (Array.isArray(data.notifications)) {
+          setNotifications(data.notifications);
+        } else {
+          setNotifications((prev) => prev.filter((n) => n.id !== notificationId));
+        }
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Erreur réseau lors de la suppression.' };
+      }
+    },
+    [authFetch, hasActiveAuth]
+  );
+
+  const broadcastNotification = useCallback(
+    async (payload: {
+      title: string;
+      body: string;
+      category: AppNotification['category'];
+      linkPath?: string;
+    }) => {
+      if (!hasActiveAuth()) {
+        return { ok: false, error: 'Authentification administrateur requise.' };
+      }
+      try {
+        const res = await authFetch('/api/v1/admin/notifications', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: payload.title.trim(),
+            body: payload.body.trim(),
+            category: payload.category,
+            linkPath: payload.linkPath?.trim() || null,
+            userUid: null,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return { ok: false, error: data.error || 'Impossible de diffuser la notification.' };
+        }
+        await refreshNotifications();
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Erreur réseau lors de la diffusion.' };
+      }
+    },
+    [authFetch, hasActiveAuth, refreshNotifications]
+  );
 
   const createAppointment = useCallback(
     async (payload: {
@@ -662,7 +1092,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       subject: string;
       notes?: string;
     }) => {
-      if (!firebaseUserRef.current) {
+      if (!hasActiveAuth()) {
         return { ok: false, error: 'Veuillez vous connecter pour réserver un rendez-vous.' };
       }
       try {
@@ -683,7 +1113,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const cancelAppointment = useCallback(
     async (id: string) => {
-      if (!firebaseUserRef.current) return;
+      if (!hasActiveAuth()) return;
       const res = await authFetch(`/api/v1/me/appointments/${encodeURIComponent(id)}/cancel`, {
         method: 'PATCH',
       });
@@ -696,7 +1126,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const cancelActiveSubscription = useCallback(async () => {
-    if (!firebaseUserRef.current) return { ok: false, error: 'Non authentifié.' };
+    if (!hasActiveAuth()) return { ok: false, error: 'Non authentifié.' };
     try {
       const res = await authFetch('/api/v1/me/subscription/cancel', { method: 'POST' });
       const data = await res.json();
@@ -743,7 +1173,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const toggleBookmark = useCallback(
     async (item: Omit<BookmarkItem, 'addedAt'>) => {
-      if (firebaseUserRef.current) {
+      if (hasActiveAuth()) {
         const res = await authFetch('/api/v1/me/bookmarks/toggle', {
           method: 'POST',
           body: JSON.stringify(item),
@@ -771,7 +1201,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const assignBookmarkCollection = useCallback(
     async (bookmarkId: string, collectionId?: string) => {
-      if (firebaseUserRef.current) {
+      if (hasActiveAuth()) {
         const res = await authFetch(`/api/v1/me/bookmarks/${encodeURIComponent(bookmarkId)}/collection`, {
           method: 'PATCH',
           body: JSON.stringify({ collectionId: collectionId || null }),
@@ -794,7 +1224,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const createCollection = useCallback(
     async (name: string, description: string) => {
-      if (firebaseUserRef.current) {
+      if (hasActiveAuth()) {
         const res = await authFetch('/api/v1/me/collections', {
           method: 'POST',
           body: JSON.stringify({ name: name.trim(), description: description.trim() }),
@@ -823,7 +1253,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const deleteCollection = useCallback(
     async (id: string) => {
-      if (firebaseUserRef.current) {
+      if (hasActiveAuth()) {
         await authFetch(`/api/v1/me/collections/${encodeURIComponent(id)}`, { method: 'DELETE' });
         setCollections((prev) => prev.filter((c) => c.id !== id));
         return;
@@ -840,7 +1270,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const saveSearch = useCallback(
     async (label: string, queryString: string) => {
-      if (firebaseUserRef.current) {
+      if (hasActiveAuth()) {
         const res = await authFetch('/api/v1/me/saved-searches', {
           method: 'POST',
           body: JSON.stringify({ label, queryString }),
@@ -869,7 +1299,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const removeSavedSearch = useCallback(
     async (id: string) => {
-      if (firebaseUserRef.current) {
+      if (hasActiveAuth()) {
         await authFetch(`/api/v1/me/saved-searches/${encodeURIComponent(id)}`, { method: 'DELETE' });
         setSavedSearches((prev) => prev.filter((s) => s.id !== id));
         return;
@@ -886,7 +1316,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addAlert = useCallback(
     async (topic: string, frequency: LegalAlertItem['frequency']) => {
-      if (firebaseUserRef.current) {
+      if (hasActiveAuth()) {
         const res = await authFetch('/api/v1/me/alerts', {
           method: 'POST',
           body: JSON.stringify({ topic, frequency }),
@@ -918,7 +1348,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (id: string) => {
       const target = alerts.find((a) => a.id === id);
       const nextActive = target ? !target.active : true;
-      if (firebaseUserRef.current) {
+      if (hasActiveAuth()) {
         await authFetch(`/api/v1/me/alerts/${encodeURIComponent(id)}`, {
           method: 'PATCH',
           body: JSON.stringify({ active: nextActive }),
@@ -938,7 +1368,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const removeAlert = useCallback(
     async (id: string) => {
-      if (firebaseUserRef.current) {
+      if (hasActiveAuth()) {
         await authFetch(`/api/v1/me/alerts/${encodeURIComponent(id)}`, { method: 'DELETE' });
         setAlerts((prev) => prev.filter((a) => a.id !== id));
         return;
@@ -957,10 +1387,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (targetId: string, text: string) => {
       setNotes((prev) => {
         const next = { ...prev, [targetId]: text };
-        if (!firebaseUserRef.current) writeLS('notes', next);
+        if (!hasActiveAuth()) writeLS('notes', next);
         return next;
       });
-      if (firebaseUserRef.current) {
+      if (hasActiveAuth()) {
         await authFetch(`/api/v1/me/notes/${encodeURIComponent(targetId)}`, {
           method: 'PUT',
           body: JSON.stringify({ content: text }),
@@ -1030,16 +1460,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const hasProAccess = Boolean(user?.hasProAccess);
-  const unreadNotificationsCount = notifications.filter((n) => !n.isRead).length;
+  const isAdminUser = useMemo(() => isAuthorizedAdminUser(user), [user]);
+  const unreadNotificationsCount = useMemo(
+    () =>
+      notifications.filter(
+        (n) => !n.isRead && !mutedNotificationCategories.includes(n.category)
+      ).length,
+    [notifications, mutedNotificationCategories]
+  );
+  const hrRates = useMemo(() => resolveHrRatesFromSettings(siteSettings), [siteSettings]);
+  const editorialMedia = useMemo(() => resolveEditorialMedia(siteSettings), [siteSettings]);
+  const expertsEnabled = useMemo(
+    () => isModuleEnabled(siteSettings, 'module_experts_enabled', FEATURES.EXPERTS_ENABLED),
+    [siteSettings]
+  );
+  const toolsEnabled = useMemo(
+    () => isModuleEnabled(siteSettings, 'module_outils_rh_enabled', true),
+    [siteSettings]
+  );
+  const subscriptionsEnabled = useMemo(
+    () => isModuleEnabled(siteSettings, 'module_abonnements_enabled', true),
+    [siteSettings]
+  );
 
   return (
     <AppContext.Provider
       value={{
         user,
         hasProAccess,
+        isAdminUser,
         authLoading,
         authError,
         signInWithGoogle,
+        checkEmailSetupStatus,
+        signInWithPassword,
+        registerWithPassword,
+        setupFirstPassword,
+        changePassword,
         signOut,
         refreshSession,
         getIdToken,
@@ -1064,11 +1521,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         plans,
         paymentGatewaysStatus,
         siteSettings,
+        cmsPages,
+        hrTools,
+        hrRates,
+        editorialMedia,
+        expertsEnabled,
+        toolsEnabled,
+        subscriptionsEnabled,
         refreshPublicCorpus,
         notifications,
         unreadNotificationsCount,
+        mutedNotificationCategories,
+        toggleNotificationCategoryMute,
+        refreshNotifications,
         markNotificationRead,
+        markNotificationUnread,
         markAllNotificationsRead,
+        deleteNotification,
+        broadcastNotification,
         appointments,
         createAppointment,
         cancelAppointment,

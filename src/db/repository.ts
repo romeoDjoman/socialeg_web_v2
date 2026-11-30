@@ -5,6 +5,7 @@ import {
   appointments,
   auditLogs,
   categories,
+  cmsPages,
   codeArticles,
   collectiveAgreements,
   contactMessages,
@@ -12,16 +13,19 @@ import {
   errorReports,
   experts,
   glossaryEntries,
+  hrToolConfigs,
   internationalInstruments,
   legalCodes,
   legalDocuments,
   magazines,
   newsArticles,
+  newsletterSubscribers,
   notifications,
   officialSources,
   payments,
   practicalResources,
   siteSettings,
+  subscriptionPlans,
   subscriptions,
   topicDossiers,
   userAlerts,
@@ -33,12 +37,14 @@ import {
 } from './schema.ts';
 import type {
   AppNotification,
+  CmsPageRecord,
   CodeArticle,
   CollectiveAgreement,
   CourtDecision,
   EditorialCategory,
   ExpertAppointment,
   GlossaryEntry,
+  HrToolConfigRecord,
   InternationalInstrument,
   LegalAnalysis,
   LegalCode,
@@ -650,6 +656,52 @@ export async function getPublicSettingsMap(): Promise<Record<string, string>> {
   }
 }
 
+export async function getAllCmsPages(): Promise<CmsPageRecord[]> {
+  try {
+    const rows = await db.select().from(cmsPages).orderBy(asc(cmsPages.slug));
+    return rows.map((r) => ({
+      slug: r.slug,
+      title: r.title,
+      eyebrow: r.eyebrow,
+      lead: r.lead,
+      sections: Array.isArray(r.sections) ? r.sections : [],
+      updatedBy: r.updatedBy,
+      updatedAt: r.updatedAt.toISOString(),
+    }));
+  } catch (error) {
+    wrapDbError('getAllCmsPages', error);
+  }
+}
+
+export async function getAllHrToolConfigs(includeInactive = false): Promise<HrToolConfigRecord[]> {
+  try {
+    const rows = includeInactive
+      ? await db.select().from(hrToolConfigs).orderBy(asc(hrToolConfigs.sortOrder), asc(hrToolConfigs.indexCode))
+      : await db
+          .select()
+          .from(hrToolConfigs)
+          .where(eq(hrToolConfigs.isActive, true))
+          .orderBy(asc(hrToolConfigs.sortOrder), asc(hrToolConfigs.indexCode));
+    return rows.map((r) => ({
+      slug: r.slug,
+      indexCode: r.indexCode,
+      title: r.title,
+      shortTitle: r.shortTitle,
+      tagline: r.tagline,
+      benefit: r.benefit,
+      legalRef: r.legalRef,
+      ctaLabel: r.ctaLabel,
+      audience: r.audience,
+      mediaKey: r.mediaKey,
+      imageUrl: r.imageUrl || null,
+      isActive: r.isActive,
+      sortOrder: r.sortOrder,
+    }));
+  } catch (error) {
+    wrapDbError('getAllHrToolConfigs', error);
+  }
+}
+
 // ---------- PERSONAL SPACE (AUTHENTICATED USER DATA) ----------
 
 export async function getUserWorkspace(userUid: string) {
@@ -732,6 +784,10 @@ export const ADMIN_TABLES = {
   users: users,
   audit_logs: auditLogs,
   site_settings: siteSettings,
+  subscription_plans: subscriptionPlans,
+  cms_pages: cmsPages,
+  hr_tool_configs: hrToolConfigs,
+  newsletter_subscribers: newsletterSubscribers,
 } as const;
 
 export type AdminTableName = keyof typeof ADMIN_TABLES;
@@ -931,12 +987,25 @@ export async function listResourceRecords(resource: AdminTableName) {
         return await db.select().from(userBookmarks).orderBy(desc(userBookmarks.addedAt));
       case 'user_collections':
         return await db.select().from(userCollections).orderBy(desc(userCollections.createdAt));
-      case 'users':
-        return await db.select().from(users).orderBy(desc(users.createdAt));
+      case 'users': {
+        const rows = await db.select().from(users).orderBy(desc(users.createdAt));
+        return rows.map(({ passwordHash, ...safeUser }) => ({
+          ...safeUser,
+          hasPassword: Boolean(passwordHash),
+        }));
+      }
       case 'audit_logs':
         return await db.select().from(auditLogs).orderBy(desc(auditLogs.timestamp)).limit(250);
       case 'site_settings':
         return await db.select().from(siteSettings).orderBy(asc(siteSettings.category), asc(siteSettings.key));
+      case 'subscription_plans':
+        return await db.select().from(subscriptionPlans).orderBy(asc(subscriptionPlans.sortOrder), asc(subscriptionPlans.code));
+      case 'cms_pages':
+        return await db.select().from(cmsPages).orderBy(asc(cmsPages.slug));
+      case 'hr_tool_configs':
+        return await db.select().from(hrToolConfigs).orderBy(asc(hrToolConfigs.sortOrder), asc(hrToolConfigs.indexCode));
+      case 'newsletter_subscribers':
+        return await db.select().from(newsletterSubscribers).orderBy(desc(newsletterSubscribers.subscribedAt));
     }
   } catch (error) {
     wrapDbError(`listResourceRecords:${resource}`, error);
@@ -1015,6 +1084,18 @@ export async function deleteResourceRecords(resource: AdminTableName, ids: strin
         return ids.length;
       case 'site_settings':
         await db.delete(siteSettings).where(inArray(siteSettings.key, ids));
+        return ids.length;
+      case 'subscription_plans':
+        await db.delete(subscriptionPlans).where(inArray(subscriptionPlans.code, ids));
+        return ids.length;
+      case 'cms_pages':
+        await db.delete(cmsPages).where(inArray(cmsPages.slug, ids));
+        return ids.length;
+      case 'hr_tool_configs':
+        await db.delete(hrToolConfigs).where(inArray(hrToolConfigs.slug, ids));
+        return ids.length;
+      case 'newsletter_subscribers':
+        await db.delete(newsletterSubscribers).where(inArray(newsletterSubscribers.id, ids));
         return ids.length;
       default:
         throw new Error(`Suppression non autorisée pour la ressource ${resource}.`);

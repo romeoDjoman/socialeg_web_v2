@@ -99,10 +99,10 @@ export function SubscriptionPage() {
           Modèle Freemium · Abonnements Socialeg Pro uniquement
         </span>
         <h1 className="text-3xl sm:text-4xl font-semibold text-[#0D1627] mb-3">
-          Un seul abonnement pour tout le droit social ivoirien
+          Tout le droit social ivoirien et vos outils RH réunis dans un seul abonnement
         </h1>
         <p className="text-sm sm:text-base text-[#474C5B] leading-relaxed">
-          Le <strong>Code du travail</strong> et le <strong>Code de prévoyance sociale</strong> restent gratuits en lecture intégrale pour tous. Passez à <strong>Socialeg Pro</strong> pour débloquer l’intégralité des analyses doctrinales, revues PDF, textes spécialisés, fiches pratiques et exports officiels PDF/Word.
+          Le <strong>Code du travail</strong>, le <strong>Code de prévoyance sociale</strong> et l’essai de nos <strong>6 simulateurs RH</strong> restent accessibles à tous. Passez à <strong>Socialeg Pro</strong> pour débloquer l’intégralité des analyses doctrinales, revues PDF, modèles de contrats Word, textes spécialisés et exports officiels illimités.
         </p>
       </div>
 
@@ -243,7 +243,7 @@ export function SubscriptionPage() {
                     {plan.billingCycle === 'ANNUAL' ? 'Abonnement annuel' : 'Abonnement mensuel'}
                   </span>
                   {plan.badge && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#0D1627] text-white text-[11px] font-semibold">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary text-white text-[11px] font-semibold">
                       <Sparkles className="w-3 h-3 text-[#E9A23B]" />
                       {plan.badge}
                     </span>
@@ -327,6 +327,13 @@ export function SubscriptionPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EBEEF5] text-xs sm:text-sm">
+              <tr>
+                <td className="py-3 pr-4 font-medium text-[#0D1627]">
+                  Suite Outils métier &amp; 6 Simulateurs RH (Licenciement, Paie ITS 2024/CNPS, Congés, Actes, Audit)
+                </td>
+                <td className="py-3 px-4 text-[#2B6E4F] font-semibold">Simulations standard &amp; aperçu en ligne</td>
+                <td className="py-3 pl-4 text-[#2A4DD0] font-semibold">Suite complète + Modèles Word/PDF &amp; fiches liées</td>
+              </tr>
               <tr>
                 <td className="py-3 pr-4 font-medium text-[#0D1627]">
                   Code du travail (383 art.) &amp; Code de prévoyance sociale (179 art.)

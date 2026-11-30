@@ -3,10 +3,21 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, ChevronRight, Search } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { formatFrenchDate } from '../lib/versionDiff';
-import { EDITORIAL_MEDIA } from '../lib/editorialMedia';
+import type { EditorialMediaKey } from '../lib/editorialMedia';
 import { HeroNewsCarousel } from '../components/HeroNewsCarousel';
+import { BusinessToolsShowcase } from '../components/BusinessToolsShowcase';
 
-const PRIMARY_CODES_CONFIG = [
+const PRIMARY_CODES_CONFIG: Array<{
+  index: string;
+  slug: string;
+  monograph: string;
+  citation: string;
+  title: string;
+  description: string;
+  to: string;
+  mediaKey: EditorialMediaKey;
+  quickLinks: Array<{ label: string; to: string }>;
+}> = [
   {
     index: '01',
     slug: 'code-du-travail',
@@ -16,7 +27,7 @@ const PRIMARY_CODES_CONFIG = [
     description:
       'Relations individuelles et collectives de travail, contrats (CDI, CDD, essai), rémunération, durée du travail et ruptures.',
     to: '/codes/code-du-travail',
-    image: EDITORIAL_MEDIA.codeTravail,
+    mediaKey: 'codeTravail',
     quickLinks: [
       { label: 'Art. 14.1 Contrat', to: '/codes/code-du-travail/articles/ct-art-14-1' },
       { label: 'Art. 15.4 CDD', to: '/codes/code-du-travail/articles/ct-art-15-4' },
@@ -32,7 +43,7 @@ const PRIMARY_CODES_CONFIG = [
     description:
       'Affiliation et cotisations IPS-CNPS, prestations familiales, accidents du travail, maladies professionnelles et assurance vieillesse.',
     to: '/codes/code-de-prevoyance-sociale',
-    image: EDITORIAL_MEDIA.loisReglements,
+    mediaKey: 'prevoyanceSociale',
     quickLinks: [
       { label: 'Art. 23 Cotisations', to: '/codes/code-de-prevoyance-sociale/articles/cps-art-23' },
       { label: 'Art. 147 Retraite', to: '/codes/code-de-prevoyance-sociale/articles/cps-art-147' },
@@ -42,10 +53,10 @@ const PRIMARY_CODES_CONFIG = [
 ];
 
 const QUICK_EXAMPLES = [
-  'Licenciement économique',
+  'Simulateur licenciement',
+  'Paie ITS & CNPS',
+  'Contrat CDD / CDI',
   'Congé de maternité',
-  'Cotisations sociales',
-  'Contrat à durée déterminée',
   'Article 15.4',
   'SMIG',
 ];
@@ -58,11 +69,33 @@ const NEWS_STAGE_LABELS: Record<string, string> = {
 };
 
 export function HomePage() {
-  const { codes, publishedDocuments, decisions, agreements, instruments, news, topics } = useApp();
+  const {
+    codes,
+    publishedDocuments,
+    decisions,
+    agreements,
+    instruments,
+    news,
+    topics,
+    siteSettings,
+    editorialMedia,
+    toolsEnabled,
+  } = useApp();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [docType, setDocType] = useState('TOUS');
   const [failedCorpusImgs, setFailedCorpusImgs] = useState<Record<string, boolean>>({});
+
+  const heroTitle = siteSettings.hero_title?.trim() || 'Accédez au droit social';
+  const heroSubtitle =
+    siteSettings.hero_subtitle?.trim() ||
+    'Consultez les textes officiels, sécurisez vos décisions d’entreprise et pilotez votre gestion RH grâce à nos simulateurs de paie, calculateurs d’indemnités, modèles d’actes et outils de conformité sociale.';
+  const heroSearchPlaceholder =
+    siteSettings.hero_search_placeholder?.trim() || 'Texte, article (Art. 18.9), simulateur RH, paie, contrat…';
+  const corpusSectionTitle = siteSettings.corpus_section_title?.trim() || 'Les corpus juridiques';
+  const corpusSectionSubtitle =
+    siteSettings.corpus_section_subtitle?.trim() ||
+    'Sources normatives consolidées, référencées au Journal officiel (JORCI) et structurées pour la consultation juridique.';
 
   const totalCodeArticles = codes.reduce((sum, c) => sum + c.articles.length, 0);
 
@@ -73,36 +106,40 @@ export function HomePage() {
       meta: `JORCI · ${publishedDocuments.length || 44} textes consolidés`,
       description: 'Lois, ordonnances, décrets et arrêtés d’application en vigueur en Côte d’Ivoire.',
       to: '/lois-reglements',
-      image: EDITORIAL_MEDIA.loisReglements,
+      image: editorialMedia.loisReglements,
     },
     {
       index: '04',
       title: 'Jurisprudence sociale',
-      meta: `Cour de cassation & Tribunaux · ${decisions.length} décisions`,
+      meta: `Cour de cassation & Tribunaux · ${decisions.length} ${decisions.length > 1 ? 'décisions' : 'décision'}`,
       description: 'Arrêts de principe, décisions anonymisées et grandes orientations des juridictions sociales.',
       to: '/jurisprudence',
-      image: EDITORIAL_MEDIA.jurisprudence,
+      image: editorialMedia.jurisprudence,
     },
     {
       index: '05',
       title: 'Conventions collectives',
-      meta: `CCI 1977 & branches · ${agreements.length} conventions`,
+      meta: `CCI 1977 & branches · ${agreements.length} ${agreements.length > 1 ? 'conventions' : 'convention'}`,
       description: 'Convention collective interprofessionnelle du 19 juillet 1977 et accords sectoriels.',
       to: '/conventions-collectives',
-      image: EDITORIAL_MEDIA.codeTravail,
+      image: editorialMedia.conventions,
     },
     {
       index: '06',
       title: 'Normes internationales',
-      meta: `OIT & traités · ${instruments.length} instruments ratifiés`,
+      meta: `OIT & traités · ${instruments.length} ${instruments.length > 1 ? 'instruments ratifiés' : 'instrument ratifié'}`,
       description: 'Conventions fondamentales de l’OIT et engagements internationaux applicables en droit interne.',
       to: '/normes-internationales',
-      image: EDITORIAL_MEDIA.normesInternationales,
+      image: editorialMedia.normesInternationales,
     },
   ];
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    if (docType === 'OUTILS_RH' && !query.trim()) {
+      navigate('/outils');
+      return;
+    }
     const params = new URLSearchParams();
     if (query.trim()) params.set('q', query.trim());
     if (docType !== 'TOUS') params.set('type', docType);
@@ -118,10 +155,10 @@ export function HomePage() {
             {/* Left Column: Title, Search & Quick Examples */}
             <div className="lg:col-span-7 flex flex-col justify-center">
               <h1 className="font-serif text-3xl sm:text-[42px] leading-[1.1] font-semibold tracking-tight text-foreground [text-wrap:balance]">
-                Accédez au droit social ivoirien
+                {heroTitle}
               </h1>
               <p className="text-sm sm:text-base text-muted-foreground leading-relaxed mt-3.5 max-w-xl">
-                Recherchez les textes, articles, conventions et décisions qui encadrent les relations de travail et la prévoyance sociale en République de Côte d’Ivoire.
+                {heroSubtitle}
               </p>
 
               <form
@@ -130,9 +167,9 @@ export function HomePage() {
                 aria-label="Recherche documentaire principale"
                 className="bg-surface border border-border focus-within:border-brand-blue mt-6 flex flex-col sm:flex-row sm:items-center rounded-xl overflow-hidden p-1.5 transition-colors"
               >
-                <div className="relative sm:w-44 border-b sm:border-b-0 sm:border-r border-border-subtle">
+                <div className="relative sm:w-48 border-b sm:border-b-0 sm:border-r border-border-subtle">
                   <label htmlFor="home-doc-type" className="sr-only">
-                    Type de document
+                    Type de contenu
                   </label>
                   <select
                     id="home-doc-type"
@@ -140,7 +177,9 @@ export function HomePage() {
                     onChange={(e) => setDocType(e.target.value)}
                     className="w-full h-10 pl-3 pr-7 text-sm font-medium text-foreground bg-transparent appearance-none cursor-pointer border-0 focus:shadow-none focus:border-transparent"
                   >
-                    <option value="TOUS">Tous les documents</option>
+                    <option value="TOUS">Textes &amp; Outils RH</option>
+                    {toolsEnabled && <option value="OUTILS_RH">Simulateurs &amp; Outils RH</option>}
+                    <option value="RESSOURCE">Modèles &amp; Fiches RH</option>
                     <option value="CODE">Codes et articles</option>
                     <option value="LOI">Lois</option>
                     <option value="ORDONNANCE">Ordonnances</option>
@@ -160,14 +199,14 @@ export function HomePage() {
 
                 <div className="flex-1 flex items-center pl-2.5">
                   <label htmlFor="home-search-input" className="sr-only">
-                    Mot-clé, numéro d’article ou référence juridique
+                    Texte juridique, article, simulateur RH ou modèle d’acte
                   </label>
                   <input
                     id="home-search-input"
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Mot-clé, article (ex. Art. 18.9), loi…"
+                    placeholder={heroSearchPlaceholder}
                     className="w-full h-10 px-2 text-sm sm:text-base text-foreground placeholder:text-muted-foreground bg-transparent border-0 focus:shadow-none focus:border-transparent"
                   />
                 </div>
@@ -211,6 +250,61 @@ export function HomePage() {
                   </Link>
                 </div>
               </div>
+
+              {/* Enterprise & HR Value Proposition Strip */}
+              {toolsEnabled && (
+                <div className="mt-5 pt-4 border-t border-border-subtle">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <span className="text-xs font-semibold text-foreground">
+                      Apport aux entreprises &amp; outils RH opérationnels
+                    </span>
+                    <Link
+                      to="/outils"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand-blue hover:text-brand-blue-hover hover:underline whitespace-nowrap"
+                    >
+                      <span>Toute la suite RH</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </Link>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {[
+                      {
+                        label: 'Licenciement',
+                        sub: 'Indemnités & préavis',
+                        to: '/outils/licenciement',
+                      },
+                      {
+                        label: 'Paie ITS & CNPS',
+                        sub: 'Brut / Net & charges',
+                        to: '/outils/paie-cnps',
+                      },
+                      {
+                        label: 'Contrats & actes',
+                        sub: 'CDI, CDD, modèles',
+                        to: '/outils/generateur-actes',
+                      },
+                      {
+                        label: 'Audit conformité',
+                        sub: 'Diagnostic entreprise',
+                        to: '/outils/audit-conformite',
+                      },
+                    ].map((tool) => (
+                      <Link
+                        key={tool.to}
+                        to={tool.to}
+                        className="group bg-surface border border-border-subtle hover:border-brand-blue/40 rounded-lg px-3 py-2 transition-colors hover:no-underline"
+                      >
+                        <span className="block text-xs font-semibold text-foreground group-hover:text-brand-blue leading-tight">
+                          {tool.label}
+                        </span>
+                        <span className="block text-[11px] text-muted-foreground mt-0.5 leading-tight truncate">
+                          {tool.sub}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Right Column: Dynamic Informative News Carousel */}
@@ -221,25 +315,25 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Authoritative Legislative Corpus Directory — 2-Tier Legal Architecture, Flat Shadow-Free Google Hairlines */}
-      <section className="max-w-[1160px] mx-auto px-4 sm:px-6 pt-12 pb-10" aria-labelledby="heading-corpus">
+      {/* Authoritative Legislative Corpus Directory — Positioned ABOVE Simulateurs RH */}
+      <section className="max-w-[1160px] mx-auto px-4 sm:px-6 pt-12 pb-6" aria-labelledby="heading-corpus">
         <div className="pb-5 border-b border-border-subtle flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <h2 id="heading-corpus" className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
-              Les corpus juridiques
+              {corpusSectionTitle}
             </h2>
             <p className="text-sm text-muted-foreground mt-1.5 max-w-2xl">
-              Sources normatives consolidées, référencées au Journal officiel (JORCI) et structurées pour la consultation juridique.
+              {corpusSectionSubtitle}
             </p>
           </div>
           <div className="flex items-center gap-4 text-xs text-muted-foreground tabular-nums shrink-0">
             <span>{totalCodeArticles || 562} articles codifiés</span>
             <span aria-hidden="true" className="text-border">·</span>
             <Link
-              to="/codes"
+              to="/corpus"
               className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-blue hover:underline whitespace-nowrap"
             >
-              <span>Tous les codes</span>
+              <span>Tout le corpus</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>
@@ -266,7 +360,7 @@ export function HomePage() {
                   >
                     {!imgFailed ? (
                       <img
-                        src={item.image}
+                        src={editorialMedia[item.mediaKey]}
                         alt=""
                         aria-hidden="true"
                         referrerPolicy="no-referrer"
@@ -276,10 +370,10 @@ export function HomePage() {
                         className="w-full h-full object-cover saturate-[0.72] brightness-[0.88] group-hover:scale-[1.04] transition-transform duration-300"
                       />
                     ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-[#0D1627] to-[#1C2B47]" />
+                      <div className="w-full h-full bg-gradient-to-br from-[#0B0D12] to-[#1D222C]" />
                     )}
                     <div
-                      className="absolute inset-0 bg-gradient-to-t from-[#0D1627]/92 via-[#0D1627]/35 to-transparent"
+                      className="absolute inset-0 bg-gradient-to-t from-[#0B0D12]/92 via-[#0B0D12]/35 to-transparent"
                       aria-hidden="true"
                     />
                     <span className="absolute top-2 left-2 font-mono text-[10px] font-medium text-white/80 tabular-nums">
@@ -374,7 +468,7 @@ export function HomePage() {
                     <div className="w-full h-full bg-surface-secondary" />
                   )}
                   <div
-                    className="absolute inset-0 bg-gradient-to-t from-[#0D1627]/80 via-[#0D1627]/20 to-transparent"
+                    className="absolute inset-0 bg-gradient-to-t from-[#0B0D12]/80 via-[#0B0D12]/20 to-transparent"
                     aria-hidden="true"
                   />
                   <span className="absolute bottom-1.5 left-2 font-mono text-[10px] font-semibold text-white/95 tabular-nums">
@@ -407,6 +501,9 @@ export function HomePage() {
           })}
         </div>
       </section>
+
+      {/* Flagship Product-Led Showcase: Suite Métier & Simulateurs RH */}
+      {toolsEnabled && <BusinessToolsShowcase />}
 
       {/* Profile Pathways: Employeurs et RH | Salariés et assurés sociaux */}
       <section className="max-w-[1160px] mx-auto px-4 sm:px-6 py-8" aria-label="Accès par profil">

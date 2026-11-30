@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { NewsArticle } from '../types/legal';
+import { useApp } from '../context/AppContext';
 import { formatFrenchDate } from '../lib/versionDiff';
 import { getNewsEditorialImage } from '../lib/editorialMedia';
 
@@ -27,6 +28,7 @@ interface HeroNewsCarouselProps {
 }
 
 export function HeroNewsCarousel({ news }: HeroNewsCarouselProps) {
+  const { editorialMedia } = useApp();
   const featured = useMemo(() => {
     const sorted = [...news].sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
     return sorted.slice(0, 5);
@@ -80,7 +82,7 @@ export function HeroNewsCarousel({ news }: HeroNewsCarouselProps) {
   }
 
   const current = featured[activeIndex] || featured[0];
-  const imageSrc = getNewsEditorialImage(current.category, activeIndex);
+  const imageSrc = getNewsEditorialImage(current.category, activeIndex, editorialMedia);
   const imageFailed = Boolean(failedImages[current.id]);
   const stageLabel = NEWS_STAGE_LABELS[current.stage] || current.stage;
   const categoryLabel = NEWS_CATEGORY_LABELS[current.category] || 'Actualité sociale';
@@ -115,10 +117,10 @@ export function HeroNewsCarousel({ news }: HeroNewsCarouselProps) {
             className="w-full h-full object-cover transition-transform duration-500 scale-[1.01]"
           />
         ) : (
-          <div className="w-full h-full bg-gradient-to-br from-[#0D1627] via-[#1C2B47] to-[#2A4DD0]" />
+          <div className="w-full h-full bg-gradient-to-br from-[#0B0D12] via-[#1D222C] to-[#2A4DD0]" />
         )}
         <div
-          className="absolute inset-0 bg-gradient-to-t from-[#0D1627]/88 via-[#0D1627]/35 to-[#0D1627]/20"
+          className="absolute inset-0 bg-gradient-to-t from-[#0B0D12]/88 via-[#0B0D12]/35 to-[#0B0D12]/20"
           aria-hidden="true"
         />
 

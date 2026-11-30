@@ -6,9 +6,9 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", system-ui, sans-serif;
   --font-mono: "SF Mono", ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, monospace;
 
-  /* Reference Image Palette — Deep Midnight Navy, Cobalt Blue, Cool Slate Surface, Emerald Verified & Warm Gold */
-  --color-primary: #0D1627;
-  --color-primary-hover: #1C2B47;
+  /* Institutional Deep Black + Cobalt Blue Accents + Cool Slate Surface */
+  --color-primary: #0B0D12;
+  --color-primary-hover: #1D222C;
   --color-primary-subtle: #E8EEF8;
   --color-primary-subtle-hover: #D8E3F5;
 
@@ -242,7 +242,7 @@
     box-shadow: var(--shadow-m3-search-focus);
   }
 
-  /* Primary Midnight Navy Action Button (#0D1627 from reference image) */
+  /* Primary Black Action Button (#0B0D12) */
   .g-btn-primary {
     background-color: var(--color-primary);
     color: #ffffff;
@@ -254,7 +254,7 @@
 
   .g-btn-primary:hover {
     background-color: var(--color-primary-hover);
-    box-shadow: 0 3px 10px rgba(13, 22, 39, 0.22);
+    box-shadow: 0 3px 10px rgba(11, 13, 18, 0.24);
     transform: translateY(-1px);
   }
 

@@ -6,6 +6,7 @@ import {
   analyses,
   appointments,
   categories,
+  cmsPages,
   codeArticles,
   collectiveAgreements,
   contactMessages,
@@ -13,6 +14,7 @@ import {
   errorReports,
   experts,
   glossaryEntries,
+  hrToolConfigs,
   internationalInstruments,
   legalCodes,
   legalDocuments,
@@ -22,10 +24,12 @@ import {
   officialSources,
   practicalResources,
   siteSettings,
+  subscriptionPlans,
   topicDossiers,
   userAlerts,
   users,
 } from '../db/schema.ts';
+import { isSafeMediaUrl } from '../data/cmsDefaults.ts';
 import {
   ADMIN_TABLES,
   createNotificationRecord,
@@ -48,7 +52,7 @@ import { canTransitionWorkflow, detectPotentialDuplicates } from '../lib/editori
 import { requireAuth, requireStaff, requireSuperAdmin, type AuthRequest } from '../middleware/auth.ts';
 import {
   activateUserSubscription,
-  getPlanDefinition,
+  getPlanDefinitionFromDb,
   revokeUserSubscription,
 } from '../services/subscriptionService.ts';
 import type { EditorialWorkflowStatus, SubscriptionPlanCode, UserRole } from '../types/legal';
@@ -851,6 +855,84 @@ router.post('/resources/:resource', async (req: AuthRequest, res) => {
       return res.status(201).json({ item: created });
     }
 
+    if (resource === 'subscription_plans') {
+      const schema = z.object({
+        code: z.string().trim().min(3).max(60).transform((s) => s.toUpperCase().replace(/[^A-Z0-9_]+/g, '_')),
+        name: z.string().trim().min(3).max(160),
+        tagline: z.string().max(400).default(''),
+        billingCycle: z.enum(['MONTHLY', 'ANNUAL']).default('MONTHLY'),
+        durationDays: z.coerce.number().int().min(1).max(3660).default(31),
+        priceXof: z.coerce.number().int().min(0).max(50_000_000).default(5000),
+        priceEurCents: z.coerce.number().int().min(0).max(10_000_000).default(790),
+        priceEurDisplay: z.string().trim().min(1).max(80).default('7,90 € / mois'),
+        badge: z.string().max(100).optional().nullable(),
+        features: z.array(z.string().max(300)).default([]),
+        isActive: z.boolean().default(true),
+        sortOrder: z.coerce.number().int().min(0).max(100).default(10),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'Formule d’abonnement invalide.', details: parsed.error.flatten() });
+      const d = parsed.data;
+      const [created] = await db
+        .insert(subscriptionPlans)
+        .values({ ...d, badge: d.badge || null, updatedAt: new Date() })
+        .returning();
+      await writeAuditLog({ actor, actorUid, role, action: 'CREATE', resourceType: resource, target: created.code, details: `${created.name} · ${created.priceXof} FCFA` });
+      return res.status(201).json({ item: created });
+    }
+
+    if (resource === 'cms_pages') {
+      const sectionSchema = z.object({
+        heading: z.string().min(1).max(240),
+        body: z.string().max(12000).default(''),
+        bullets: z.array(z.string().max(500)).optional(),
+      });
+      const schema = z.object({
+        slug: z.string().trim().min(2).max(120).transform((s) => slugifyFrench(s)),
+        title: z.string().trim().min(3).max(240),
+        eyebrow: z.string().max(240).default(''),
+        lead: z.string().max(2000).default(''),
+        sections: z.array(sectionSchema).default([]),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'Contenu de page institutionnelle invalide.', details: parsed.error.flatten() });
+      const d = parsed.data;
+      const [created] = await db
+        .insert(cmsPages)
+        .values({ ...d, updatedBy: actor, updatedAt: new Date() })
+        .returning();
+      await writeAuditLog({ actor, actorUid, role, action: 'CREATE', resourceType: resource, target: created.slug, details: created.title });
+      return res.status(201).json({ item: created });
+    }
+
+    if (resource === 'hr_tool_configs') {
+      const schema = z.object({
+        slug: z.string().trim().min(2).max(120).transform((s) => slugifyFrench(s)),
+        indexCode: z.string().trim().min(1).max(10).default('07'),
+        title: z.string().trim().min(3).max(220),
+        shortTitle: z.string().trim().min(2).max(120),
+        tagline: z.string().min(5).max(500),
+        benefit: z.string().min(5).max(800),
+        legalRef: z.string().min(2).max(300),
+        ctaLabel: z.string().min(2).max(100).default('Ouvrir l’outil'),
+        audience: z.string().min(2).max(160).default('DRH, DAF & Juristes'),
+        mediaKey: z.string().min(2).max(60).default('outilsSimulateur'),
+        imageUrl: z.string().max(500).optional().nullable(),
+        isActive: z.boolean().default(true),
+        sortOrder: z.coerce.number().int().min(0).max(100).default(10),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'Configuration d’outil RH invalide.', details: parsed.error.flatten() });
+      const d = parsed.data;
+      const safeImg = d.imageUrl ? isSafeMediaUrl(d.imageUrl) : null;
+      const [created] = await db
+        .insert(hrToolConfigs)
+        .values({ ...d, imageUrl: safeImg, updatedAt: new Date() })
+        .returning();
+      await writeAuditLog({ actor, actorUid, role, action: 'CREATE', resourceType: resource, target: created.slug, details: created.title });
+      return res.status(201).json({ item: created });
+    }
+
     return res.status(400).json({ error: `La création directe n’est pas activée pour ${resource}.` });
   } catch (error: any) {
     console.error(`[Admin Create Error] ${resource}:`, error);
@@ -1368,16 +1450,25 @@ router.patch('/resources/:resource/:id', async (req: AuthRequest, res) => {
         .returning();
       if (!updated) return res.status(404).json({ error: 'Utilisateur introuvable.' });
       await writeAuditLog({ actor, actorUid, role, action: 'UPDATE_USER_RBAC', resourceType: resource, target: updated.email, details: `Rôle: ${updated.role} · Actif: ${updated.isActive}` });
-      return res.json({ item: updated });
+      const { passwordHash: _omittedHash, ...safeUser } = updated;
+      return res.json({ item: { ...safeUser, hasPassword: Boolean(_omittedHash) } });
     }
 
     if (resource === 'site_settings') {
+      let nextValue = body.value !== undefined ? String(body.value) : undefined;
+      if (nextValue !== undefined && (String(body.category || '').toUpperCase() === 'MEDIAS' || id.startsWith('media_'))) {
+        const trimmed = nextValue.trim();
+        if (trimmed && !isSafeMediaUrl(trimmed)) {
+          return res.status(400).json({ error: 'URL de média invalide (utilisez /images/... ou https://, ou laissez vide).' });
+        }
+        nextValue = trimmed;
+      }
       const [updated] = await db
         .update(siteSettings)
         .set({
           ...(body.label !== undefined ? { label: String(body.label) } : {}),
           ...(body.category !== undefined ? { category: String(body.category) } : {}),
-          ...(body.value !== undefined ? { value: String(body.value) } : {}),
+          ...(nextValue !== undefined ? { value: nextValue } : {}),
           ...(body.description !== undefined ? { description: String(body.description) } : {}),
           updatedBy: actor,
           updatedAt: new Date(),
@@ -1386,6 +1477,103 @@ router.patch('/resources/:resource/:id', async (req: AuthRequest, res) => {
         .returning();
       if (!updated) return res.status(404).json({ error: 'Paramètre introuvable.' });
       await writeAuditLog({ actor, actorUid, role, action: 'UPDATE_SETTING', resourceType: resource, target: updated.key, details: `Nouvelle valeur enregistrée` });
+      return res.json({ item: updated });
+    }
+
+    if (resource === 'subscription_plans') {
+      const schema = z.object({
+        name: z.string().trim().min(3).max(160).optional(),
+        tagline: z.string().max(400).optional(),
+        billingCycle: z.enum(['MONTHLY', 'ANNUAL']).optional(),
+        durationDays: z.coerce.number().int().min(1).max(3660).optional(),
+        priceXof: z.coerce.number().int().min(0).max(50_000_000).optional(),
+        priceEurCents: z.coerce.number().int().min(0).max(10_000_000).optional(),
+        priceEurDisplay: z.string().trim().min(1).max(80).optional(),
+        badge: z.string().max(100).optional().nullable(),
+        features: z.array(z.string().max(300)).optional(),
+        isActive: z.boolean().optional(),
+        sortOrder: z.coerce.number().int().min(0).max(100).optional(),
+      });
+      const parsed = schema.safeParse(body);
+      if (!parsed.success) return res.status(400).json({ error: 'Paramètres de formule invalides.' });
+      const [updated] = await db
+        .update(subscriptionPlans)
+        .set({
+          ...parsed.data,
+          ...(parsed.data.badge !== undefined ? { badge: parsed.data.badge || null } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(subscriptionPlans.code, id))
+        .returning();
+      if (!updated) return res.status(404).json({ error: 'Formule introuvable.' });
+      await writeAuditLog({ actor, actorUid, role, action: 'UPDATE_PLAN', resourceType: resource, target: updated.code, details: `${updated.name} · ${updated.priceXof} FCFA` });
+      return res.json({ item: updated });
+    }
+
+    if (resource === 'cms_pages') {
+      const sectionSchema = z.object({
+        heading: z.string().min(1).max(240),
+        body: z.string().max(12000).default(''),
+        bullets: z.array(z.string().max(500)).optional(),
+      });
+      const schema = z.object({
+        title: z.string().trim().min(3).max(240).optional(),
+        eyebrow: z.string().max(240).optional(),
+        lead: z.string().max(2000).optional(),
+        sections: z.array(sectionSchema).optional(),
+      });
+      const parsed = schema.safeParse(body);
+      if (!parsed.success) return res.status(400).json({ error: 'Contenu de page invalide.' });
+      const [updated] = await db
+        .update(cmsPages)
+        .set({
+          ...parsed.data,
+          updatedBy: actor,
+          updatedAt: new Date(),
+        })
+        .where(eq(cmsPages.slug, id))
+        .returning();
+      if (!updated) return res.status(404).json({ error: 'Page institutionnelle introuvable.' });
+      await writeAuditLog({ actor, actorUid, role, action: 'UPDATE_CMS_PAGE', resourceType: resource, target: updated.slug, details: updated.title });
+      return res.json({ item: updated });
+    }
+
+    if (resource === 'hr_tool_configs') {
+      const schema = z.object({
+        indexCode: z.string().trim().min(1).max(10).optional(),
+        title: z.string().trim().min(3).max(220).optional(),
+        shortTitle: z.string().trim().min(2).max(120).optional(),
+        tagline: z.string().min(5).max(500).optional(),
+        benefit: z.string().min(5).max(800).optional(),
+        legalRef: z.string().min(2).max(300).optional(),
+        ctaLabel: z.string().min(2).max(100).optional(),
+        audience: z.string().min(2).max(160).optional(),
+        mediaKey: z.string().min(2).max(60).optional(),
+        imageUrl: z.string().max(500).optional().nullable(),
+        isActive: z.boolean().optional(),
+        sortOrder: z.coerce.number().int().min(0).max(100).optional(),
+      });
+      const parsed = schema.safeParse(body);
+      if (!parsed.success) return res.status(400).json({ error: 'Configuration d’outil RH invalide.' });
+      let nextImg: string | null | undefined = undefined;
+      if (parsed.data.imageUrl !== undefined) {
+        const trimmed = (parsed.data.imageUrl || '').trim();
+        if (trimmed && !isSafeMediaUrl(trimmed)) {
+          return res.status(400).json({ error: 'URL d’image invalide (https:// requis ou laisser vide).' });
+        }
+        nextImg = trimmed || null;
+      }
+      const [updated] = await db
+        .update(hrToolConfigs)
+        .set({
+          ...parsed.data,
+          ...(nextImg !== undefined ? { imageUrl: nextImg } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(hrToolConfigs.slug, id))
+        .returning();
+      if (!updated) return res.status(404).json({ error: 'Outil RH introuvable.' });
+      await writeAuditLog({ actor, actorUid, role, action: 'UPDATE_HR_TOOL', resourceType: resource, target: updated.slug, details: updated.title });
       return res.json({ item: updated });
     }
 
@@ -1612,7 +1800,8 @@ router.post('/users/:uid/subscription', requireSuperAdmin, async (req: AuthReque
     if (!targetUser) return res.status(404).json({ error: 'Utilisateur introuvable.' });
 
     if (parsed.data.action === 'grant') {
-      const plan = getPlanDefinition(parsed.data.planCode as SubscriptionPlanCode)!;
+      const plan = await getPlanDefinitionFromDb(parsed.data.planCode as SubscriptionPlanCode);
+      if (!plan) return res.status(404).json({ error: 'Formule d’abonnement introuvable.' });
       const sub = await activateUserSubscription({
         userUid: targetUid,
         planCode: plan.code,

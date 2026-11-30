@@ -2,6 +2,7 @@ import type { UserRole } from '../types/legal';
 
 export type AdminNavGroupId =
   | 'pilotage'
+  | 'cms'
   | 'corpus'
   | 'editorial'
   | 'communaute'
@@ -36,7 +37,11 @@ export type AdminResourceKey =
   | 'user_collections'
   | 'users'
   | 'audit_logs'
-  | 'site_settings';
+  | 'site_settings'
+  | 'subscription_plans'
+  | 'cms_pages'
+  | 'hr_tool_configs'
+  | 'newsletter_subscribers';
 
 export interface AdminResourceMeta {
   key: AdminResourceKey;
@@ -44,7 +49,7 @@ export interface AdminResourceMeta {
   singularLabel: string;
   group: AdminNavGroupId;
   description: string;
-  idField: 'id' | 'key' | 'uid';
+  idField: 'id' | 'key' | 'uid' | 'code' | 'slug';
   creatable: boolean;
   editable: boolean;
   deletable: boolean;
@@ -76,6 +81,7 @@ const SUPER_ONLY: UserRole[] = ['SUPER_ADMIN'];
 
 export const ADMIN_NAV_GROUPS: Array<{ id: AdminNavGroupId; label: string }> = [
   { id: 'pilotage', label: 'Pilotage' },
+  { id: 'cms', label: 'Vitrine, Offres & Barèmes' },
   { id: 'corpus', label: 'Corpus juridique' },
   { id: 'editorial', label: 'Éditorial & Connaissance' },
   { id: 'abonnements', label: 'Abonnements & Services' },
@@ -545,10 +551,10 @@ export const ADMIN_RESOURCES: AdminResourceMeta[] = [
   },
   {
     key: 'site_settings',
-    label: 'Paramètres plateforme',
-    singularLabel: 'Paramètre',
-    group: 'gouvernance',
-    description: 'Mentions légales JORCI, bandeaux d’annonce, contacts éditoriaux et configuration globale.',
+    label: 'Vitrine, Modules, Barèmes & Médias',
+    singularLabel: 'Paramètre du site',
+    group: 'cms',
+    description: 'Textes d’accueil, libellés des menus, barèmes légaux RH (SMIG, CNPS), visuels éditoriaux et activation des modules (Experts, Outils RH).',
     idField: 'key',
     creatable: true,
     editable: true,
@@ -559,6 +565,74 @@ export const ADMIN_RESOURCES: AdminResourceMeta[] = [
     minRoleToRead: ADMINS_ONLY,
     minRoleToWrite: ADMINS_ONLY,
     minRoleToDelete: SUPER_ONLY,
+  },
+  {
+    key: 'subscription_plans',
+    label: 'Offres & Tarifs Pro',
+    singularLabel: 'Formule d’abonnement',
+    group: 'cms',
+    description: 'Grille tarifaire Socialeg Pro (FCFA / EUR), durées et avantages synchronisés avec Stripe et CinetPay.',
+    idField: 'code',
+    creatable: true,
+    editable: true,
+    deletable: true,
+    searchableFields: ['code', 'name', 'tagline', 'priceEurDisplay', 'badge'],
+    defaultSortField: 'sortOrder',
+    defaultSortDir: 'asc',
+    minRoleToRead: ADMINS_ONLY,
+    minRoleToWrite: ADMINS_ONLY,
+    minRoleToDelete: SUPER_ONLY,
+  },
+  {
+    key: 'hr_tool_configs',
+    label: 'Outils métier RH (Vitrine)',
+    singularLabel: 'Outil métier RH',
+    group: 'cms',
+    description: 'Titres, promesses marketing, bases légales, visuels et visibilité des 6 simulateurs RH & juridiques.',
+    idField: 'slug',
+    creatable: false,
+    editable: true,
+    deletable: false,
+    searchableFields: ['slug', 'title', 'shortTitle', 'tagline', 'legalRef', 'audience'],
+    defaultSortField: 'sortOrder',
+    defaultSortDir: 'asc',
+    minRoleToRead: ALL_STAFF,
+    minRoleToWrite: ADMINS_ONLY,
+    minRoleToDelete: SUPER_ONLY,
+  },
+  {
+    key: 'cms_pages',
+    label: 'Pages institutionnelles',
+    singularLabel: 'Page institutionnelle',
+    group: 'cms',
+    description: 'Contenus des pages À propos, Méthodologie, Aide, Contact, CGU et Politique de confidentialité.',
+    idField: 'slug',
+    creatable: true,
+    editable: true,
+    deletable: true,
+    searchableFields: ['slug', 'title', 'eyebrow', 'lead'],
+    defaultSortField: 'slug',
+    defaultSortDir: 'asc',
+    minRoleToRead: ALL_STAFF,
+    minRoleToWrite: EDITORS_AND_UP,
+    minRoleToDelete: SUPER_ONLY,
+  },
+  {
+    key: 'newsletter_subscribers',
+    label: 'Abonnés newsletter',
+    singularLabel: 'Abonné newsletter',
+    group: 'communaute',
+    description: 'Liste des adresses e-mail inscrites à la veille hebdomadaire Socialeg.',
+    idField: 'id',
+    creatable: false,
+    editable: false,
+    deletable: true,
+    searchableFields: ['email', 'source', 'status'],
+    defaultSortField: 'subscribedAt',
+    defaultSortDir: 'desc',
+    minRoleToRead: ADMINS_ONLY,
+    minRoleToWrite: ADMINS_ONLY,
+    minRoleToDelete: ADMINS_ONLY,
   },
 ];
 

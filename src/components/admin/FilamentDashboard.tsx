@@ -16,7 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { AdminResourceKey } from '../../lib/adminEngine';
-import { FEATURES } from '../../config/features';
+import { useApp } from '../../context/AppContext';
 import { WORKFLOW_LABELS } from '../LegalBadges';
 import { formatFrenchDate } from '../../lib/versionDiff';
 import type { EditorialWorkflowStatus, UserRole } from '../../types/legal';
@@ -75,6 +75,7 @@ export function FilamentDashboard({
   onReseedCorpus,
   reseeding,
 }: FilamentDashboardProps) {
+  const { expertsEnabled } = useApp();
   if (loading || !overview) {
     return (
       <div className="space-y-6 animate-pulse">
@@ -130,9 +131,9 @@ export function FilamentDashboard({
       accent: 'text-status-success bg-status-success-subtle',
     },
     {
-      label: FEATURES.EXPERTS_ENABLED ? 'Doctrine, Revues & Experts' : 'Doctrine & Revues PDF',
+      label: expertsEnabled ? 'Doctrine, Revues & Experts' : 'Doctrine & Revues PDF',
       value: (c.analyses || 0) + (c.magazines || 0),
-      sub: FEATURES.EXPERTS_ENABLED
+      sub: expertsEnabled
         ? `${c.analyses || 0} analyses · ${c.magazines || 0} revues · ${c.experts || 0} experts`
         : `${c.analyses || 0} analyses · ${c.magazines || 0} revues PDF`,
       icon: Receipt,
@@ -140,16 +141,16 @@ export function FilamentDashboard({
       accent: 'text-primary bg-primary-subtle',
     },
     {
-      label: FEATURES.EXPERTS_ENABLED ? 'RDV & Modération ouverts' : 'Modération & Signalements',
+      label: expertsEnabled ? 'RDV & Modération ouverts' : 'Modération & Signalements',
       value:
-        (FEATURES.EXPERTS_ENABLED ? c.pending_appointments || 0 : 0) +
+        (expertsEnabled ? c.pending_appointments || 0 : 0) +
         (c.open_error_reports || 0) +
         (c.new_contact_messages || 0),
-      sub: FEATURES.EXPERTS_ENABLED
+      sub: expertsEnabled
         ? `${c.pending_appointments || 0} RDV · ${c.open_error_reports || 0} signalement(s) · ${c.new_contact_messages || 0} msg`
         : `${c.open_error_reports || 0} signalement(s) · ${c.new_contact_messages || 0} message(s)`,
-      icon: FEATURES.EXPERTS_ENABLED ? Calendar : AlertTriangle,
-      target: (FEATURES.EXPERTS_ENABLED ? 'appointments' : 'error_reports') as AdminResourceKey,
+      icon: expertsEnabled ? Calendar : AlertTriangle,
+      target: (expertsEnabled ? 'appointments' : 'error_reports') as AdminResourceKey,
       accent: 'text-status-warning bg-status-warning-subtle',
     },
   ];
@@ -163,7 +164,7 @@ export function FilamentDashboard({
     { key: 'analyses', label: 'Analyses & Doctrine', count: c.analyses || 0 },
     { key: 'news_articles', label: 'Actualités juridiques', count: c.news_articles || 0 },
     { key: 'magazines', label: 'Revues & Magazines PDF', count: c.magazines || 0 },
-    ...(FEATURES.EXPERTS_ENABLED
+    ...(expertsEnabled
       ? [{ key: 'experts' as AdminResourceKey, label: 'Annuaire d’experts', count: c.experts || 0 }]
       : []),
     { key: 'official_sources', label: 'Sources officielles', count: c.official_sources || 0 },

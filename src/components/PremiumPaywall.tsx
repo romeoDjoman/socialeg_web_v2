@@ -25,7 +25,7 @@ export function PremiumPaywall({
       } shadow-sm`}
     >
       <div className="flex flex-wrap items-center gap-2 mb-3">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0D1627] text-white text-xs font-semibold">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary text-white text-xs font-semibold">
           <Crown className="w-3.5 h-3.5 text-[#E9A23B]" />
           {contentKind}
         </span>
@@ -98,7 +98,7 @@ export function ProBadge({ isPremium }: { isPremium?: boolean }) {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#0D1627] text-white text-[11px] font-semibold">
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary text-white text-[11px] font-semibold">
       <Crown className="w-3 h-3 text-[#E9A23B]" />
       Pro
     </span>

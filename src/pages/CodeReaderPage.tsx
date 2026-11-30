@@ -32,6 +32,7 @@ import {
   ReaderSettingsControl,
 } from '../components/ReaderSettingsControl';
 import { PremiumPaywall } from '../components/PremiumPaywall';
+import { LegalRichText } from '../components/LegalRichText';
 import type { CodeArticle, DocumentNode } from '../types/legal';
 
 type CodeViewTab = 'texte' | 'versions' | 'comparer' | 'sources';
@@ -524,10 +525,8 @@ export function CodeReaderPage() {
 
               {/* Strictly Normative Legal Text Block */}
               {displayedVersion ? (
-                <div className="py-6 legal-prose text-[17px] max-w-[70ch]">
-                  {displayedVersion.content.map((para, idx) => (
-                    <p key={idx}>{para}</p>
-                  ))}
+                <div className="py-6 legal-prose max-w-[70ch]">
+                  <LegalRichText content={displayedVersion.content} variant="legal" />
                 </div>
               ) : (
                 <div className="py-8 text-sm text-muted-foreground g-card p-5 my-4">

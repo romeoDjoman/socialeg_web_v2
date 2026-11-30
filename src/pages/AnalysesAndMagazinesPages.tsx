@@ -15,7 +15,6 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { FEATURES } from '../config/features';
 import { Breadcrumbs } from '../components/LegalBadges';
 import { PremiumPaywall, ProBadge } from '../components/PremiumPaywall';
 import { QuickArticleActions, ReaderSettingsControl } from '../components/ReaderSettingsControl';
@@ -80,6 +79,7 @@ export function AnalysesPage() {
     toggleBookmark,
     isBookmarked,
     recordVisit,
+    expertsEnabled,
   } = useApp();
 
   const [query, setQuery] = useState('');
@@ -261,7 +261,7 @@ export function AnalysesPage() {
             </div>
           )}
 
-          {FEATURES.EXPERTS_ENABLED && author && (
+          {expertsEnabled && author && (
             <div className="mt-10 pt-6 border-t border-[#E2E7F0] flex flex-wrap items-center justify-between gap-4">
               <div className="text-sm text-[#474C5B]">
                 Besoin d’un avis juridique personnalisé sur ce sujet ?
@@ -328,7 +328,7 @@ export function AnalysesPage() {
             onClick={() => setSelectedCategory('ALL')}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium ${
               selectedCategory === 'ALL'
-                ? 'bg-[#0D1627] text-white'
+                ? 'bg-primary text-white'
                 : 'bg-white text-[#474C5B] hover:bg-[#E8EEF8]'
             }`}
           >
@@ -341,7 +341,7 @@ export function AnalysesPage() {
               onClick={() => setSelectedCategory(cat.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium ${
                 selectedCategory === cat.id
-                  ? 'bg-[#0D1627] text-white'
+                  ? 'bg-primary text-white'
                   : 'bg-white text-[#474C5B] hover:bg-[#E8EEF8]'
               }`}
             >
@@ -496,7 +496,7 @@ export function MagazinesPage() {
               className="g-card-elevated overflow-hidden flex flex-col justify-between border border-[#E2E7F0]"
             >
               <div>
-                <div className="bg-gradient-to-br from-[#0D1627] via-[#172544] to-[#2A4DD0] p-6 text-white relative">
+                <div className="bg-gradient-to-br from-[#0B0D12] via-[#1D222C] to-[#2A4DD0] p-6 text-white relative">
                   <div className="flex items-center justify-between gap-2 mb-6">
                     <span className="px-2.5 py-0.5 rounded bg-white/15 text-xs font-semibold backdrop-blur-sm">
                       {mag.issueNumber}

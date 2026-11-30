@@ -1,11 +1,11 @@
 import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { FEATURES } from './config/features';
-import { AppProvider } from './context/AppContext';
+import { AppProvider, useApp } from './context/AppContext';
 import { Layout } from './components/Layout';
 import { HomePage } from './pages/HomePage';
 import { SearchPage } from './pages/SearchPage';
 import { CodesListPage } from './pages/CodesListPage';
+import { CorpusDirectoryPage } from './pages/CorpusDirectoryPage';
 import { CodeReaderPage } from './pages/CodeReaderPage';
 import { LegalTextPage, LegislationListPage } from './pages/LegislationPages';
 import { CollectiveAgreementsPage, InternationalPage, JurisprudencePage } from './pages/CorpusLibraryPages';
@@ -26,6 +26,7 @@ import { AnalysesPage, MagazinesPage } from './pages/AnalysesAndMagazinesPages';
 import { ExpertsPage } from './pages/ExpertsPage';
 import { PaymentReturnPage, SubscriptionPage } from './pages/SubscriptionPage';
 import { NotificationsPage, PrivacyAndCookiesPage, TermsPage } from './pages/LegalCompliancePages';
+import { BusinessToolsPage } from './pages/BusinessToolsPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -41,6 +42,7 @@ function ScrollToTop() {
 
 function AppRoutes() {
   const location = useLocation();
+  const { expertsEnabled, toolsEnabled } = useApp();
   const isBackOffice =
     location.pathname === '/administration' ||
     location.pathname.startsWith('/administration/') ||
@@ -64,7 +66,8 @@ function AppRoutes() {
         <Route path="/recherche" element={<SearchPage />} />
         <Route path="/recherche-avancee" element={<SearchPage />} />
 
-        {/* Bibliothèque des codes */}
+        {/* Bibliothèque des codes & Corpus juridique complet */}
+        <Route path="/corpus" element={<CorpusDirectoryPage />} />
         <Route path="/codes" element={<CodesListPage />} />
         <Route path="/codes/:slug" element={<CodeReaderPage />} />
         <Route path="/codes/:slug/articles/:articleId" element={<CodeReaderPage />} />
@@ -100,12 +103,16 @@ function AppRoutes() {
         <Route path="/employeurs" element={<ProfilePathPage profile="employeurs" />} />
         <Route path="/salaries" element={<ProfilePathPage profile="salaries" />} />
 
+        {/* Suite Outils Métier & Simulateurs RH */}
+        <Route path="/outils" element={toolsEnabled ? <BusinessToolsPage /> : <Navigate to="/" replace />} />
+        <Route path="/outils/:toolSlug" element={toolsEnabled ? <BusinessToolsPage /> : <Navigate to="/" replace />} />
+
         {/* Doctrine, Abonnements & Notifications */}
         <Route path="/analyses" element={<AnalysesPage />} />
         <Route path="/analyses/:slug" element={<AnalysesPage />} />
         <Route
           path="/experts"
-          element={FEATURES.EXPERTS_ENABLED ? <ExpertsPage /> : <Navigate to="/" replace />}
+          element={expertsEnabled ? <ExpertsPage /> : <Navigate to="/" replace />}
         />
         <Route path="/abonnements" element={<SubscriptionPage />} />
         <Route path="/paiement/retour" element={<PaymentReturnPage />} />
@@ -121,9 +128,10 @@ function AppRoutes() {
         <Route path="/confidentialite" element={<PrivacyAndCookiesPage />} />
         <Route path="/cgu" element={<TermsPage />} />
 
-        {/* Authentification & Espace personnel */}
+        {/* Authentification, Profil & Espace personnel */}
         <Route path="/connexion" element={<AuthPage mode="connexion" />} />
         <Route path="/inscription" element={<AuthPage mode="inscription" />} />
+        <Route path="/profil" element={<PersonalSpacePage />} />
         <Route path="/espace-personnel" element={<PersonalSpacePage />} />
         <Route path="/espace-personnel/favoris" element={<PersonalSpacePage />} />
         <Route path="/espace-personnel/collections" element={<PersonalSpacePage />} />

@@ -10,6 +10,7 @@ import {
 import { formatFrenchDate } from '../lib/versionDiff';
 import { useApp } from '../context/AppContext';
 import { PremiumPaywall, ProBadge } from '../components/PremiumPaywall';
+import { LegalRichText } from '../components/LegalRichText';
 
 export function JurisprudencePage() {
   const { slug } = useParams<{ slug?: string }>();
@@ -85,19 +86,19 @@ export function JurisprudencePage() {
               <h2 className="text-xs uppercase tracking-[0.12em] font-semibold text-foreground mb-2">
                 Analyse des principes jurisprudentiels
               </h2>
-              <p className="font-serif text-base text-foreground leading-relaxed">{decision.motifs}</p>
+              <LegalRichText content={decision.motifs} variant="legal" />
             </section>
 
             <section className="pt-4 border-t border-border">
               <h2 className="text-xs uppercase tracking-[0.12em] font-semibold text-foreground mb-2">Dispositif littéral</h2>
-              <p className="text-sm text-muted-foreground italic">{decision.dispositif}</p>
+              <LegalRichText content={decision.dispositif} variant="compact" className="italic text-muted-foreground" />
             </section>
 
             <section className="g-card p-4">
               <h2 className="text-xs uppercase tracking-[0.12em] font-semibold text-foreground mb-1">
                 Point pratique éditorial (distinct de la décision)
               </h2>
-              <p className="text-sm text-foreground leading-relaxed">{decision.editorialSummary}</p>
+              <LegalRichText content={decision.editorialSummary} variant="compact" />
             </section>
           </article>
 
@@ -347,7 +348,7 @@ export function CollectiveAgreementsPage() {
                         <article key={idx} className="py-4 first:pt-0 last:pb-0">
                           <p className="text-xs uppercase tracking-wider font-semibold text-primary">{prov.articleRef}</p>
                           <h3 className="font-serif text-lg font-semibold text-foreground mt-0.5">{prov.title}</h3>
-                          <p className="text-sm text-foreground mt-2 leading-relaxed">{prov.content}</p>
+                          <LegalRichText content={prov.content} variant="legal" className="mt-2.5" />
                         </article>
                       ))}
                     </div>
@@ -599,14 +600,14 @@ export function InternationalPage() {
           <div className="lg:col-span-8 space-y-6 g-card-elevated p-6 sm:p-8">
             <section>
               <h2 className="text-xs uppercase tracking-[0.12em] font-semibold text-foreground mb-2">Objet de l’instrument</h2>
-              <p className="text-sm text-foreground leading-relaxed">{inst.summary}</p>
+              <LegalRichText content={inst.summary} variant="compact" />
             </section>
 
             <section className="pt-4 border-t border-border">
               <h2 className="text-xs uppercase tracking-[0.12em] font-semibold text-foreground mb-2">
                 Applicabilité en droit interne ivoirien
               </h2>
-              <p className="text-sm text-foreground leading-relaxed">{inst.domesticApplicability}</p>
+              <LegalRichText content={inst.domesticApplicability} variant="compact" />
               <p className="text-xs text-muted-foreground mt-2">{inst.legalScope}</p>
             </section>
 
