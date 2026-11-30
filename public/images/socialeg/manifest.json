@@ -1,0 +1,132 @@
+{
+  "project": "Socialeg",
+  "version": 1,
+  "assets": [],
+  "unavailable": [
+    {
+      "path": "01-actualites/administration.webp",
+      "query": "Abidjan government building",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "01-actualites/syndicats.webp",
+      "query": "African workers meeting",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "01-actualites/economie-emploi.webp",
+      "query": "Ivory Coast workers factory",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "01-actualites/droit-travail-pme.webp",
+      "query": "African small business office",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "01-actualites/actualite-sociale.webp",
+      "query": "Abidjan business district",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "02-corpus-juridiques/code-du-travail.webp",
+      "query": "law books library",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "02-corpus-juridiques/code-prevoyance-sociale.webp",
+      "query": "social security office Africa",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "02-corpus-juridiques/lois-reglements.webp",
+      "query": "official gazette documents",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "02-corpus-juridiques/jurisprudence-sociale.webp",
+      "query": "courtroom Africa",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "02-corpus-juridiques/conventions-collectives.webp",
+      "query": "signing agreement hands",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "02-corpus-juridiques/normes-internationales.webp",
+      "query": "international conference Africa",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "03-ressources/revues-juridiques.webp",
+      "query": "law journal books",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "03-ressources/modeles-documents.webp",
+      "query": "office paperwork desk",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "03-ressources/fiches-pratiques.webp",
+      "query": "business notebook desk",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "03-ressources/analyses-doctrine.webp",
+      "query": "research library person",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "04-outils-rh/simulateur-licenciement.webp",
+      "query": "HR meeting office Africa",
+      "reason": "Recherche Commons impossible : HTTP Error 429: Too Many Requests"
+    },
+    {
+      "path": "04-outils-rh/simulateur-paie-cnps.webp",
+      "query": "calculator payroll desk",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "04-outils-rh/conges-anciennete.webp",
+      "query": "calendar office desk",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "04-outils-rh/generateur-contrats.webp",
+      "query": "contract signing office",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "04-outils-rh/diagnostic-conformite.webp",
+      "query": "audit documents desk",
+      "reason": "Aucun fichier photo avec licence commerciale admissible trouvé par l'API Commons."
+    },
+    {
+      "path": "04-outils-rh/essai-preavis-delais.webp",
+      "query": "clock office desk",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "05-institutionnel/abidjan.webp",
+      "query": "Abidjan Ivory Coast skyline",
+      "reason": "HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1)"
+    },
+    {
+      "path": "05-institutionnel/socialeg-pro.webp",
+      "query": "African legal professional office",
+      "reason": "Aucun fichier photo avec licence commerciale admissible trouvé par l'API Commons."
+    },
+    {
+      "path": "05-institutionnel/suite-metier-rh.webp",
+      "query": "African HR team office",
+      "reason": "Aucun fichier photo avec licence commerciale admissible trouvé par l'API Commons."
+    },
+    {
+      "path": "05-institutionnel/presentation-socialeg.webp",
+      "query": "African professionals meeting office",
+      "reason": "Aucun fichier photo avec licence commerciale admissible trouvé par l'API Commons."
+    }
+  ]
+}

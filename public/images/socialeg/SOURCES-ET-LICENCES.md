@@ -1,0 +1,33 @@
+# Sources et licences
+
+Toutes les images téléchargées proviennent de Wikimedia Commons. Elles ont été filtrées pour une licence CC0, CC BY, CC BY-SA ou domaine public, licences autorisant l'usage commercial sous réserve du respect des conditions d'attribution et, pour CC BY-SA, de partage à l'identique des adaptations.
+
+Les métadonnées ci-dessous sont celles exposées par Commons au moment du téléchargement. Conserver ce fichier avec les images.
+
+## Visuels non téléchargés
+
+- `01-actualites/administration.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : Abidjan government building)
+- `01-actualites/syndicats.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : African workers meeting)
+- `01-actualites/economie-emploi.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : Ivory Coast workers factory)
+- `01-actualites/droit-travail-pme.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : African small business office)
+- `01-actualites/actualite-sociale.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : Abidjan business district)
+- `02-corpus-juridiques/code-du-travail.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : law books library)
+- `02-corpus-juridiques/code-prevoyance-sociale.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : social security office Africa)
+- `02-corpus-juridiques/lois-reglements.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : official gazette documents)
+- `02-corpus-juridiques/jurisprudence-sociale.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : courtroom Africa)
+- `02-corpus-juridiques/conventions-collectives.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : signing agreement hands)
+- `02-corpus-juridiques/normes-internationales.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : international conference Africa)
+- `03-ressources/revues-juridiques.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : law journal books)
+- `03-ressources/modeles-documents.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : office paperwork desk)
+- `03-ressources/fiches-pratiques.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : business notebook desk)
+- `03-ressources/analyses-doctrine.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : research library person)
+- `04-outils-rh/simulateur-licenciement.webp` — Recherche Commons impossible : HTTP Error 429: Too Many Requests (requête : HR meeting office Africa)
+- `04-outils-rh/simulateur-paie-cnps.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : calculator payroll desk)
+- `04-outils-rh/conges-anciennete.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : calendar office desk)
+- `04-outils-rh/generateur-contrats.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : contract signing office)
+- `04-outils-rh/diagnostic-conformite.webp` — Aucun fichier photo avec licence commerciale admissible trouvé par l'API Commons. (requête : audit documents desk)
+- `04-outils-rh/essai-preavis-delais.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : clock office desk)
+- `05-institutionnel/abidjan.webp` — HTTP Error 429: Too many requests - please contact noc@wikimedia.org to discuss a less disruptive approach or instead use thumbnail images in sizes listed on https://w.wiki/GHai. (0c640b1) (requête : Abidjan Ivory Coast skyline)
+- `05-institutionnel/socialeg-pro.webp` — Aucun fichier photo avec licence commerciale admissible trouvé par l'API Commons. (requête : African legal professional office)
+- `05-institutionnel/suite-metier-rh.webp` — Aucun fichier photo avec licence commerciale admissible trouvé par l'API Commons. (requête : African HR team office)
+- `05-institutionnel/presentation-socialeg.webp` — Aucun fichier photo avec licence commerciale admissible trouvé par l'API Commons. (requête : African professionals meeting office)
