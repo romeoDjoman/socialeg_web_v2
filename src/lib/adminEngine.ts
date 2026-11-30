@@ -5,6 +5,7 @@ export type AdminNavGroupId =
   | 'corpus'
   | 'editorial'
   | 'communaute'
+  | 'abonnements'
   | 'gouvernance';
 
 export type AdminResourceKey =
@@ -18,6 +19,14 @@ export type AdminResourceKey =
   | 'topic_dossiers'
   | 'news_articles'
   | 'practical_resources'
+  | 'analyses'
+  | 'magazines'
+  | 'categories'
+  | 'experts'
+  | 'appointments'
+  | 'subscriptions'
+  | 'payments'
+  | 'notifications'
   | 'glossary_entries'
   | 'official_sources'
   | 'error_reports'
@@ -69,6 +78,7 @@ export const ADMIN_NAV_GROUPS: Array<{ id: AdminNavGroupId; label: string }> = [
   { id: 'pilotage', label: 'Pilotage' },
   { id: 'corpus', label: 'Corpus juridique' },
   { id: 'editorial', label: 'Éditorial & Connaissance' },
+  { id: 'abonnements', label: 'Abonnements & Services' },
   { id: 'communaute', label: 'Modération & Communauté' },
   { id: 'gouvernance', label: 'Gouvernance & Système' },
 ];
@@ -241,6 +251,142 @@ export const ADMIN_RESOURCES: AdminResourceMeta[] = [
     defaultSortField: 'title',
     defaultSortDir: 'asc',
     minRoleToRead: ALL_STAFF,
+    minRoleToWrite: EDITORS_AND_UP,
+    minRoleToDelete: ADMINS_ONLY,
+  },
+  {
+    key: 'analyses',
+    label: 'Analyses & Doctrine',
+    singularLabel: 'Analyse doctrinale',
+    group: 'editorial',
+    description: 'Articles doctrinaux, commentaires d’experts et fiches analytiques (gratuit ou Socialeg Pro).',
+    idField: 'id',
+    creatable: true,
+    editable: true,
+    deletable: true,
+    searchableFields: ['title', 'excerpt', 'status', 'publishedAt'],
+    defaultSortField: 'publishedAt',
+    defaultSortDir: 'desc',
+    minRoleToRead: ALL_STAFF,
+    minRoleToWrite: EDITORS_AND_UP,
+    minRoleToDelete: ADMINS_ONLY,
+  },
+  {
+    key: 'magazines',
+    label: 'Revues & Magazines PDF',
+    singularLabel: 'Revue / Magazine',
+    group: 'editorial',
+    description: 'Numéros trimestriels et thématiques de la Revue Sociale Socialeg téléchargeables en PDF.',
+    idField: 'id',
+    creatable: true,
+    editable: true,
+    deletable: true,
+    searchableFields: ['title', 'issueNumber', 'description', 'publishedDate'],
+    defaultSortField: 'publishedDate',
+    defaultSortDir: 'desc',
+    minRoleToRead: ALL_STAFF,
+    minRoleToWrite: EDITORS_AND_UP,
+    minRoleToDelete: ADMINS_ONLY,
+  },
+  {
+    key: 'categories',
+    label: 'Catégories éditoriales',
+    singularLabel: 'Catégorie',
+    group: 'editorial',
+    description: 'Taxonomie des analyses (Doctrine, Fiche d’Expert, Jurisprudence, Conseils).',
+    idField: 'id',
+    creatable: true,
+    editable: true,
+    deletable: true,
+    searchableFields: ['name', 'slug', 'colorCode'],
+    defaultSortField: 'name',
+    defaultSortDir: 'asc',
+    minRoleToRead: ALL_STAFF,
+    minRoleToWrite: ADMINS_ONLY,
+    minRoleToDelete: ADMINS_ONLY,
+  },
+  {
+    key: 'experts',
+    label: 'Annuaire d’experts',
+    singularLabel: 'Expert juridique',
+    group: 'abonnements',
+    description: 'Avocats, consultants RH et juristes en droit social disponibles pour consultation.',
+    idField: 'id',
+    creatable: true,
+    editable: true,
+    deletable: true,
+    searchableFields: ['fullName', 'profession', 'speciality', 'organization', 'email'],
+    defaultSortField: 'fullName',
+    defaultSortDir: 'asc',
+    minRoleToRead: ALL_STAFF,
+    minRoleToWrite: ADMINS_ONLY,
+    minRoleToDelete: ADMINS_ONLY,
+  },
+  {
+    key: 'appointments',
+    label: 'Rendez-vous experts',
+    singularLabel: 'Rendez-vous',
+    group: 'abonnements',
+    description: 'Demandes de rendez-vous soumises par les membres via l’annuaire d’experts.',
+    idField: 'id',
+    creatable: false,
+    editable: true,
+    deletable: true,
+    searchableFields: ['requesterName', 'requesterEmail', 'subject', 'status', 'preferredDate'],
+    defaultSortField: 'createdAt',
+    defaultSortDir: 'desc',
+    minRoleToRead: EDITORS_AND_UP,
+    minRoleToWrite: EDITORS_AND_UP,
+    minRoleToDelete: ADMINS_ONLY,
+  },
+  {
+    key: 'subscriptions',
+    label: 'Abonnements Socialeg Pro',
+    singularLabel: 'Abonnement',
+    group: 'abonnements',
+    description: 'Suivi des abonnements mensuels et annuels actifs (CinetPay, Stripe, attributions admin).',
+    idField: 'id',
+    creatable: false,
+    editable: false,
+    deletable: false,
+    searchableFields: ['userUid', 'plan', 'status', 'provider', 'currency'],
+    defaultSortField: 'createdAt',
+    defaultSortDir: 'desc',
+    minRoleToRead: ADMINS_ONLY,
+    minRoleToWrite: SUPER_ONLY,
+    minRoleToDelete: SUPER_ONLY,
+  },
+  {
+    key: 'payments',
+    label: 'Transactions & Paiements',
+    singularLabel: 'Paiement',
+    group: 'abonnements',
+    description: 'Journal des transactions d’abonnement CinetPay (Mobile Money CI) et Stripe.',
+    idField: 'id',
+    creatable: false,
+    editable: false,
+    deletable: false,
+    searchableFields: ['transactionId', 'userUid', 'provider', 'status', 'paymentMethod'],
+    defaultSortField: 'createdAt',
+    defaultSortDir: 'desc',
+    minRoleToRead: ADMINS_ONLY,
+    minRoleToWrite: SUPER_ONLY,
+    minRoleToDelete: SUPER_ONLY,
+  },
+  {
+    key: 'notifications',
+    label: 'Centre de notifications',
+    singularLabel: 'Notification',
+    group: 'communaute',
+    description: 'Diffusions générales aux lecteurs et notifications ciblées.',
+    idField: 'id',
+    creatable: true,
+    editable: false,
+    deletable: true,
+    searchableFields: ['title', 'body', 'category', 'userUid'],
+    defaultSortField: 'createdAt',
+    defaultSortDir: 'desc',
+    minRoleToRead: EDITORS_AND_UP,
     minRoleToWrite: EDITORS_AND_UP,
     minRoleToDelete: ADMINS_ONLY,
   },

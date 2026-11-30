@@ -236,6 +236,8 @@ export function SearchPage() {
               <option value="THEMATIQUE">Encyclopédie thématique</option>
               <option value="ACTUALITE">Actualités juridiques</option>
               <option value="RESSOURCE">Ressources pratiques</option>
+              <option value="ANALYSE">Analyses & Doctrine</option>
+              <option value="REVUE">Revues & Magazines PDF</option>
             </select>
           </div>
 

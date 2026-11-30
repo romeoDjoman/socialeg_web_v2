@@ -25,6 +25,13 @@ import {
   ErrorReportModal,
   LegalStatusText,
 } from '../components/LegalBadges';
+import {
+  OfficialExportButtons,
+  OfflineSaveButton,
+  QuickArticleActions,
+  ReaderSettingsControl,
+} from '../components/ReaderSettingsControl';
+import { PremiumPaywall } from '../components/PremiumPaywall';
 import type { CodeArticle, DocumentNode } from '../types/legal';
 
 type CodeViewTab = 'texte' | 'versions' | 'comparer' | 'sources';
@@ -34,7 +41,7 @@ export function CodeReaderPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { codes, isBookmarked, toggleBookmark, notes, saveNote, recordVisit } = useApp();
+  const { codes, isBookmarked, toggleBookmark, notes, saveNote, recordVisit, readingTheme } = useApp();
 
   const code = codes.find((c) => c.slug === slug);
 
@@ -58,6 +65,7 @@ export function CodeReaderPage() {
   const [errorModalOpen, setErrorModalOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
   const [noteSavedToast, setNoteSavedToast] = useState(false);
+  const [exportPaywallMsg, setExportPaywallMsg] = useState<string | null>(null);
 
   const articlesById = useMemo(() => {
     const map = new Map<string, CodeArticle>();
@@ -409,6 +417,35 @@ export function CodeReaderPage() {
         </div>
       </div>
 
+      {/* Reading Comfort, Offline & Official Export Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5 no-print">
+        <ReaderSettingsControl />
+        <div className="flex flex-wrap items-center gap-2">
+          <OfflineSaveButton
+            itemId={`code:${code.slug}`}
+            payload={{ slug: code.slug, title: code.title, reference: code.reference, articleCount: code.articles.length }}
+            label="Hors-ligne"
+          />
+          <OfficialExportButtons
+            pdfUrl={`/api/v1/export/codes/${code.slug}/pdf`}
+            docxUrl={`/api/v1/export/codes/${code.slug}/docx`}
+            slug={code.slug}
+            onRequireSubscription={(msg: string) => setExportPaywallMsg(msg)}
+          />
+        </div>
+      </div>
+
+      {exportPaywallMsg && (
+        <div className="mb-5 no-print">
+          <PremiumPaywall
+            compact
+            contentKind="Export officiel PDF & Word"
+            title="L’export officiel PDF / Word (.docx) est inclus dans Socialeg Pro"
+            description={exportPaywallMsg}
+          />
+        </div>
+      )}
+
       {/* Mobile TOC Button */}
       <div className="lg:hidden mb-4 no-print">
         <button
@@ -435,7 +472,8 @@ export function CodeReaderPage() {
 
         {/* Zone 2: Center Legal Reading Sheet */}
         <section
-          className={`${rightPanelOpen ? 'lg:col-span-6' : 'lg:col-span-9'} bg-surface px-1 sm:px-3`}
+          data-reading-theme={readingTheme}
+          className={`reading-surface rounded-xl ${rightPanelOpen ? 'lg:col-span-6' : 'lg:col-span-9'} bg-surface px-3 sm:px-5 py-4`}
           aria-live="polite"
         >
           <div key={`${currentArticle.id}-${activeTab}-${consultDate}`} className="panel-fade-enter">
@@ -466,12 +504,22 @@ export function CodeReaderPage() {
                 <p className="text-base font-semibold text-foreground mt-1">{currentArticle.title}</p>
               )}
 
-              <div className="mt-2.5 pb-4 border-b border-border-subtle flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-                <span>
-                  {displayedVersion ? displayedVersion.versionLabel : 'Version indisponible à la date demandée'}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono text-[11px] font-medium text-primary">{currentArticle.sourceReference}</span>
+              <div className="mt-2.5 pb-4 border-b border-border-subtle flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span>
+                    {displayedVersion ? displayedVersion.versionLabel : 'Version indisponible à la date demandée'}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono text-[11px] font-medium text-primary">{currentArticle.sourceReference}</span>
+                </div>
+                {displayedVersion && (
+                  <QuickArticleActions
+                    title={`${code.title} — ${currentArticle.number}`}
+                    reference={`${code.reference} · ${currentArticle.sourceReference}`}
+                    bodyText={displayedVersion.content.join('\n\n')}
+                    sharePath={`/codes/${code.slug}/articles/${currentArticle.id}`}
+                  />
+                )}
               </div>
 
               {/* Strictly Normative Legal Text Block */}

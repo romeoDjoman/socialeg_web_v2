@@ -3,9 +3,11 @@ import type {
   CourtDecision,
   DocumentCategory,
   InternationalInstrument,
+  LegalAnalysis,
   LegalCode,
   LegalDocument,
   LegalDomain,
+  LegalMagazine,
   LegalStatus,
   NewsArticle,
   PracticalResource,
@@ -22,6 +24,8 @@ export interface SearchCorpus {
   topics: TopicDossier[];
   news: NewsArticle[];
   resources: PracticalResource[];
+  analyses?: LegalAnalysis[];
+  magazines?: LegalMagazine[];
 }
 
 export interface SearchQueryOptions {
@@ -309,21 +313,62 @@ function indexCorpus(corpus: SearchCorpus): Array<SearchResultItem & { searchabl
   }
 
   for (const res of corpus.resources) {
+    const isModel = res.kind === 'MODELE_DOCUMENT' || res.kind === 'FORMULAIRE_ADMINISTRATIF';
     items.push({
       id: `res:${res.id}`,
       type: 'RESSOURCE',
       domain: 'DROIT_DU_TRAVAIL',
       title: res.title,
-      reference: 'Ressource pratique Socialeg',
+      reference: isModel ? 'Modèle de document Socialeg' : 'Fiche pratique Socialeg',
       date: res.updatedAt,
       effectiveDate: res.updatedAt,
       status: 'EN_VIGUEUR',
       source: 'Socialeg Éditions',
       excerpt: res.summary,
-      path: `/ressources/${res.slug}`,
+      path: isModel ? `/modeles/${res.slug}` : `/fiches-pratiques/${res.slug}`,
       score: 0,
       searchableText: normalizeText(`${res.title} ${res.summary} ${res.sections.map((s) => `${s.heading} ${s.items.join(' ')}`).join(' ')}`),
       normalizedRef: normalizeText(res.slug),
+    });
+  }
+
+  for (const analysis of corpus.analyses || []) {
+    if (analysis.status !== 'PUBLISHED') continue;
+    items.push({
+      id: `analysis:${analysis.id}`,
+      type: 'ANALYSE',
+      domain: 'DROIT_DU_TRAVAIL',
+      title: analysis.title,
+      reference: analysis.isPremium ? 'Analyse doctrinale · Socialeg Pro' : 'Analyse doctrinale · Accès libre',
+      date: analysis.publishedAt,
+      effectiveDate: analysis.publishedAt,
+      status: 'EN_VIGUEUR',
+      source: 'Comité d’experts Socialeg',
+      excerpt: analysis.excerpt,
+      path: `/analyses/${analysis.slug}`,
+      score: 0,
+      searchableText: normalizeText(`${analysis.title} ${analysis.excerpt} ${analysis.content}`),
+      normalizedRef: normalizeText(analysis.slug),
+    });
+  }
+
+  for (const mag of corpus.magazines || []) {
+    if (mag.status !== 'PUBLISHED') continue;
+    items.push({
+      id: `mag:${mag.id}`,
+      type: 'REVUE',
+      domain: 'DROIT_DU_TRAVAIL',
+      title: `${mag.title} (${mag.issueNumber})`,
+      reference: mag.isPremium ? `Revue Sociale · ${mag.issueNumber} · Pro` : `Revue Sociale · ${mag.issueNumber}`,
+      date: mag.publishedDate,
+      effectiveDate: mag.publishedDate,
+      status: 'EN_VIGUEUR',
+      source: 'Socialeg Éditions',
+      excerpt: mag.description,
+      path: `/revues`,
+      score: 0,
+      searchableText: normalizeText(`${mag.title} ${mag.issueNumber} ${mag.description}`),
+      normalizedRef: normalizeText(`${mag.issueNumber} ${mag.slug}`),
     });
   }
 

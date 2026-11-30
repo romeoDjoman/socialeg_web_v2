@@ -1,0 +1,67 @@
+[
+  {
+    "id": "mag-1",
+    "slug": "revue-ivoirienne-de-droit-du-travail-n-45-ete-2026",
+    "title": "Revue Ivoirienne de Droit du Travail",
+    "description": "Le trimestriel de référence des praticiens du droit social en Côte d'Ivoire.",
+    "issueNumber": "N° 45 - Été 2026",
+    "publishedDate": "2026-06-28",
+    "coverImageUrl": null,
+    "pdfUrl": null,
+    "isPremium": false,
+    "status": "PUBLISHED",
+    "downloadCount": 45
+  },
+  {
+    "id": "mag-2",
+    "slug": "mag-rh-social-n-12-juin-2026",
+    "title": "Mag RH & Social",
+    "description": "Dossier spécial sur la digitalisation de la fonction RH et la gestion de la paie.",
+    "issueNumber": "N° 12 - Juin 2026",
+    "publishedDate": "2026-06-27",
+    "coverImageUrl": null,
+    "pdfUrl": null,
+    "isPremium": true,
+    "status": "PUBLISHED",
+    "downloadCount": 63
+  },
+  {
+    "id": "mag-3",
+    "slug": "les-cahiers-de-la-fonction-publique-vol-3-2026",
+    "title": "Les Cahiers de la Fonction Publique",
+    "description": "L'actualité statutaire et jurisprudentielle des agents de l'État.",
+    "issueNumber": "Vol. 3 - 2026",
+    "publishedDate": "2026-06-30",
+    "coverImageUrl": null,
+    "pdfUrl": null,
+    "isPremium": true,
+    "status": "PUBLISHED",
+    "downloadCount": 81
+  },
+  {
+    "id": "mag-4",
+    "slug": "l-essentiel-du-droit-social-mensuel-mai-2026",
+    "title": "L'Essentiel du Droit Social",
+    "description": "Synthèse des arrêts marquants de la Cour d'Appel d'Abidjan en matière sociale.",
+    "issueNumber": "Mensuel - Mai 2026",
+    "publishedDate": "2026-06-07",
+    "coverImageUrl": null,
+    "pdfUrl": null,
+    "isPremium": true,
+    "status": "PUBLISHED",
+    "downloadCount": 99
+  },
+  {
+    "id": "mag-5",
+    "slug": "revue-juridique-socialeg-n-02-special-reformes",
+    "title": "Revue Juridique Socialeg",
+    "description": "Notre édition exclusive décryptant les lois adoptées au premier semestre.",
+    "issueNumber": "N° 02 - Spécial Réformes",
+    "publishedDate": "2026-05-31",
+    "coverImageUrl": null,
+    "pdfUrl": null,
+    "isPremium": true,
+    "status": "PUBLISHED",
+    "downloadCount": 117
+  }
+]

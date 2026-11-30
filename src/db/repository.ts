@@ -1,20 +1,28 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
+  analyses,
+  appointments,
   auditLogs,
+  categories,
   codeArticles,
   collectiveAgreements,
   contactMessages,
   courtDecisions,
   errorReports,
+  experts,
   glossaryEntries,
   internationalInstruments,
   legalCodes,
   legalDocuments,
+  magazines,
   newsArticles,
+  notifications,
   officialSources,
+  payments,
   practicalResources,
   siteSettings,
+  subscriptions,
   topicDossiers,
   userAlerts,
   userBookmarks,
@@ -24,16 +32,24 @@ import {
   users,
 } from './schema.ts';
 import type {
+  AppNotification,
   CodeArticle,
   CollectiveAgreement,
   CourtDecision,
+  EditorialCategory,
+  ExpertAppointment,
   GlossaryEntry,
   InternationalInstrument,
+  LegalAnalysis,
   LegalCode,
   LegalDocument,
+  LegalExpert,
+  LegalMagazine,
   NewsArticle,
   OfficialSource,
+  PaymentRecord,
   PracticalResource,
+  SubscriptionRecord,
   TopicDossier,
   UserRole,
 } from '../types/legal';
@@ -134,6 +150,7 @@ export async function getAllLegalCodesWithArticles(): Promise<LegalCode[]> {
       articles: articlesByCode.get(c.id) || [],
       modifyingTexts: c.modifyingTexts || [],
       timelineDates: c.timelineDates || [],
+      accessLevel: (c.accessLevel || 'FREE') as LegalCode['accessLevel'],
     }));
   } catch (error) {
     wrapDbError('getAllLegalCodesWithArticles', error);
@@ -178,6 +195,7 @@ export async function getAllLegalDocuments(includeNonPublished = false): Promise
       versions: d.versions || [],
       workflowStatus: d.workflowStatus as LegalDocument['workflowStatus'],
       isDemoData: d.isDemoData,
+      isPremium: Boolean(d.isPremium),
     }));
   } catch (error) {
     wrapDbError('getAllLegalDocuments', error);
@@ -345,9 +363,244 @@ export async function getAllPracticalResources(): Promise<PracticalResource[]> {
       disclaimer: r.disclaimer,
       sections: r.sections || [],
       relatedLinks: r.relatedLinks || [],
+      isPremium: Boolean(r.isPremium),
+      downloadCount: r.downloadCount || 0,
     }));
   } catch (error) {
     wrapDbError('getAllPracticalResources', error);
+  }
+}
+
+export async function getAllCategories(): Promise<EditorialCategory[]> {
+  try {
+    const rows = await db.select().from(categories).orderBy(asc(categories.name));
+    return rows.map((c) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      colorCode: c.colorCode,
+    }));
+  } catch (error) {
+    wrapDbError('getAllCategories', error);
+  }
+}
+
+export async function getAllExperts(includeInactive = false): Promise<LegalExpert[]> {
+  try {
+    const rows = includeInactive
+      ? await db.select().from(experts).orderBy(asc(experts.fullName))
+      : await db.select().from(experts).where(eq(experts.isActive, true)).orderBy(asc(experts.fullName));
+    return rows.map((e) => ({
+      id: e.id,
+      slug: e.slug,
+      fullName: e.fullName,
+      profession: e.profession,
+      speciality: e.speciality,
+      bio: e.bio,
+      avatarUrl: e.avatarUrl,
+      email: e.email,
+      phone: e.phone,
+      organization: e.organization,
+      availability: e.availability,
+      isActive: e.isActive,
+    }));
+  } catch (error) {
+    wrapDbError('getAllExperts', error);
+  }
+}
+
+export async function getAllAnalyses(includeDrafts = false): Promise<LegalAnalysis[]> {
+  try {
+    const rows = includeDrafts
+      ? await db.select().from(analyses).orderBy(desc(analyses.publishedAt))
+      : await db
+          .select()
+          .from(analyses)
+          .where(eq(analyses.status, 'PUBLISHED'))
+          .orderBy(desc(analyses.publishedAt));
+    return rows.map((a) => ({
+      id: a.id,
+      slug: a.slug,
+      title: a.title,
+      excerpt: a.excerpt,
+      content: a.content,
+      categoryId: a.categoryId,
+      expertId: a.expertId,
+      readingTimeMinutes: a.readingTimeMinutes,
+      viewCount: a.viewCount,
+      isPremium: a.isPremium,
+      status: a.status as LegalAnalysis['status'],
+      publishedAt: a.publishedAt,
+    }));
+  } catch (error) {
+    wrapDbError('getAllAnalyses', error);
+  }
+}
+
+export async function getAllMagazines(includeDrafts = false): Promise<LegalMagazine[]> {
+  try {
+    const rows = includeDrafts
+      ? await db.select().from(magazines).orderBy(desc(magazines.publishedDate))
+      : await db
+          .select()
+          .from(magazines)
+          .where(eq(magazines.status, 'PUBLISHED'))
+          .orderBy(desc(magazines.publishedDate));
+    return rows.map((m) => ({
+      id: m.id,
+      slug: m.slug,
+      title: m.title,
+      description: m.description,
+      issueNumber: m.issueNumber,
+      publishedDate: m.publishedDate,
+      coverImageUrl: m.coverImageUrl,
+      pdfUrl: m.pdfUrl,
+      isPremium: m.isPremium,
+      status: m.status as LegalMagazine['status'],
+      downloadCount: m.downloadCount,
+    }));
+  } catch (error) {
+    wrapDbError('getAllMagazines', error);
+  }
+}
+
+export async function getUserNotifications(userUid?: string): Promise<AppNotification[]> {
+  try {
+    const rows = userUid
+      ? await db
+          .select()
+          .from(notifications)
+          .where(or(isNull(notifications.userUid), eq(notifications.userUid, userUid)))
+          .orderBy(desc(notifications.createdAt))
+          .limit(50)
+      : await db
+          .select()
+          .from(notifications)
+          .where(isNull(notifications.userUid))
+          .orderBy(desc(notifications.createdAt))
+          .limit(30);
+
+    return rows.map((n) => ({
+      id: n.id,
+      userUid: n.userUid,
+      title: n.title,
+      body: n.body,
+      category: n.category as AppNotification['category'],
+      linkPath: n.linkPath,
+      isRead: userUid ? (n.readByUids || []).includes(userUid) : false,
+      createdAt: n.createdAt.toISOString(),
+    }));
+  } catch (error) {
+    wrapDbError('getUserNotifications', error);
+  }
+}
+
+export async function createNotificationRecord(input: {
+  userUid?: string | null;
+  title: string;
+  body: string;
+  category: AppNotification['category'];
+  linkPath?: string | null;
+}) {
+  try {
+    const id = `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const [created] = await db
+      .insert(notifications)
+      .values({
+        id,
+        userUid: input.userUid ?? null,
+        title: input.title,
+        body: input.body,
+        category: input.category,
+        linkPath: input.linkPath || null,
+        readByUids: [],
+      })
+      .returning();
+    return created;
+  } catch (error) {
+    console.error('[DB Notification Error]:', error);
+    return null;
+  }
+}
+
+export async function getUserAppointments(userUid: string): Promise<ExpertAppointment[]> {
+  try {
+    const [rows, expertsList] = await Promise.all([
+      db
+        .select()
+        .from(appointments)
+        .where(eq(appointments.userUid, userUid))
+        .orderBy(desc(appointments.createdAt)),
+      db.select({ id: experts.id, fullName: experts.fullName }).from(experts),
+    ]);
+    const expertNames = new Map(expertsList.map((e) => [e.id, e.fullName]));
+    return rows.map((a) => ({
+      id: a.id,
+      userUid: a.userUid,
+      expertId: a.expertId,
+      expertName: expertNames.get(a.expertId) || 'Expert Socialeg',
+      requesterName: a.requesterName,
+      requesterEmail: a.requesterEmail,
+      requesterPhone: a.requesterPhone,
+      preferredDate: a.preferredDate,
+      subject: a.subject,
+      notes: a.notes,
+      status: a.status as ExpertAppointment['status'],
+      createdAt: a.createdAt.toISOString(),
+    }));
+  } catch (error) {
+    wrapDbError('getUserAppointments', error);
+  }
+}
+
+export async function getUserSubscriptionsAndPayments(userUid: string): Promise<{
+  subscriptions: SubscriptionRecord[];
+  payments: PaymentRecord[];
+}> {
+  try {
+    const [subsRows, payRows] = await Promise.all([
+      db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.userUid, userUid))
+        .orderBy(desc(subscriptions.createdAt)),
+      db
+        .select()
+        .from(payments)
+        .where(eq(payments.userUid, userUid))
+        .orderBy(desc(payments.createdAt)),
+    ]);
+
+    return {
+      subscriptions: subsRows.map((s) => ({
+        id: s.id,
+        userUid: s.userUid,
+        plan: s.plan as SubscriptionRecord['plan'],
+        billingCycle: s.billingCycle as SubscriptionRecord['billingCycle'],
+        status: s.status as SubscriptionRecord['status'],
+        provider: s.provider as SubscriptionRecord['provider'],
+        amount: s.amount,
+        currency: s.currency,
+        startDate: s.startDate.toISOString(),
+        endDate: s.endDate.toISOString(),
+        canceledAt: s.canceledAt ? s.canceledAt.toISOString() : null,
+        createdAt: s.createdAt.toISOString(),
+      })),
+      payments: payRows.map((p) => ({
+        id: p.id,
+        userUid: p.userUid,
+        subscriptionId: p.subscriptionId,
+        transactionId: p.transactionId,
+        amount: p.amount,
+        currency: p.currency,
+        status: p.status as PaymentRecord['status'],
+        provider: p.provider as PaymentRecord['provider'],
+        paymentMethod: p.paymentMethod,
+        createdAt: p.createdAt.toISOString(),
+      })),
+    };
+  } catch (error) {
+    wrapDbError('getUserSubscriptionsAndPayments', error);
   }
 }
 
@@ -461,6 +714,14 @@ export const ADMIN_TABLES = {
   topic_dossiers: topicDossiers,
   news_articles: newsArticles,
   practical_resources: practicalResources,
+  analyses: analyses,
+  magazines: magazines,
+  categories: categories,
+  experts: experts,
+  appointments: appointments,
+  subscriptions: subscriptions,
+  payments: payments,
+  notifications: notifications,
   glossary_entries: glossaryEntries,
   official_sources: officialSources,
   error_reports: errorReports,
@@ -487,6 +748,14 @@ export async function getAdminOverviewStats() {
       topicsRows,
       newsRows,
       resourcesRows,
+      analysesRows,
+      magazinesRows,
+      categoriesRows,
+      expertsRows,
+      appointmentsRows,
+      subscriptionsRows,
+      paymentsRows,
+      notificationsRows,
       glossaryRows,
       sourcesRows,
       reportsRows,
@@ -507,6 +776,14 @@ export async function getAdminOverviewStats() {
       db.select().from(topicDossiers),
       db.select().from(newsArticles),
       db.select().from(practicalResources),
+      db.select().from(analyses),
+      db.select().from(magazines),
+      db.select().from(categories),
+      db.select().from(experts),
+      db.select().from(appointments).orderBy(desc(appointments.createdAt)),
+      db.select().from(subscriptions).orderBy(desc(subscriptions.createdAt)),
+      db.select().from(payments).orderBy(desc(payments.createdAt)),
+      db.select().from(notifications).orderBy(desc(notifications.createdAt)),
       db.select().from(glossaryEntries),
       db.select().from(officialSources),
       db.select().from(errorReports).orderBy(desc(errorReports.createdAt)),
@@ -536,6 +813,14 @@ export async function getAdminOverviewStats() {
       domainBreakdown[item.domain] = (domainBreakdown[item.domain] || 0) + 1;
     }
 
+    const activeSubscriptions = subscriptionsRows.filter(
+      (s) => s.status === 'ACTIVE' && new Date(s.endDate).getTime() > Date.now()
+    ).length;
+
+    const totalRevenueXof = paymentsRows
+      .filter((p) => p.status === 'COMPLETED')
+      .reduce((acc, p) => acc + (p.currency === 'EUR' ? Math.round(p.amount * 655.957) : p.amount), 0);
+
     return {
       counts: {
         legal_codes: codesRows.length,
@@ -547,6 +832,17 @@ export async function getAdminOverviewStats() {
         topic_dossiers: topicsRows.length,
         news_articles: newsRows.length,
         practical_resources: resourcesRows.length,
+        analyses: analysesRows.length,
+        magazines: magazinesRows.length,
+        categories: categoriesRows.length,
+        experts: expertsRows.length,
+        appointments: appointmentsRows.length,
+        pending_appointments: appointmentsRows.filter((a) => a.status === 'EN_ATTENTE').length,
+        subscriptions: subscriptionsRows.length,
+        active_subscriptions: activeSubscriptions,
+        payments: paymentsRows.length,
+        total_revenue_xof: totalRevenueXof,
+        notifications: notificationsRows.length,
         glossary_entries: glossaryRows.length,
         official_sources: sourcesRows.length,
         error_reports: reportsRows.length,
@@ -605,6 +901,22 @@ export async function listResourceRecords(resource: AdminTableName) {
         return await db.select().from(newsArticles).orderBy(desc(newsArticles.publishedAt));
       case 'practical_resources':
         return await db.select().from(practicalResources).orderBy(asc(practicalResources.title));
+      case 'analyses':
+        return await db.select().from(analyses).orderBy(desc(analyses.publishedAt));
+      case 'magazines':
+        return await db.select().from(magazines).orderBy(desc(magazines.publishedDate));
+      case 'categories':
+        return await db.select().from(categories).orderBy(asc(categories.name));
+      case 'experts':
+        return await db.select().from(experts).orderBy(asc(experts.fullName));
+      case 'appointments':
+        return await db.select().from(appointments).orderBy(desc(appointments.createdAt));
+      case 'subscriptions':
+        return await db.select().from(subscriptions).orderBy(desc(subscriptions.createdAt));
+      case 'payments':
+        return await db.select().from(payments).orderBy(desc(payments.createdAt));
+      case 'notifications':
+        return await db.select().from(notifications).orderBy(desc(notifications.createdAt));
       case 'glossary_entries':
         return await db.select().from(glossaryEntries).orderBy(asc(glossaryEntries.term));
       case 'official_sources':
@@ -661,6 +973,24 @@ export async function deleteResourceRecords(resource: AdminTableName, ids: strin
         return ids.length;
       case 'practical_resources':
         await db.delete(practicalResources).where(inArray(practicalResources.id, ids));
+        return ids.length;
+      case 'analyses':
+        await db.delete(analyses).where(inArray(analyses.id, ids));
+        return ids.length;
+      case 'magazines':
+        await db.delete(magazines).where(inArray(magazines.id, ids));
+        return ids.length;
+      case 'categories':
+        await db.delete(categories).where(inArray(categories.id, ids));
+        return ids.length;
+      case 'experts':
+        await db.delete(experts).where(inArray(experts.id, ids));
+        return ids.length;
+      case 'appointments':
+        await db.delete(appointments).where(inArray(appointments.id, ids));
+        return ids.length;
+      case 'notifications':
+        await db.delete(notifications).where(inArray(notifications.id, ids));
         return ids.length;
       case 'glossary_entries':
         await db.delete(glossaryEntries).where(inArray(glossaryEntries.id, ids));

@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns3,
+  Crown,
   Download,
   Edit3,
   ExternalLink,
@@ -46,6 +47,7 @@ interface FilamentResourceTableProps {
   onBulkAction: (action: string, ids: string[], value?: string) => Promise<void>;
   onQuickWorkflow?: (docId: string, target: EditorialWorkflowStatus) => Promise<void>;
   onQuickPatch?: (id: string, patch: Record<string, unknown>) => Promise<void>;
+  onToggleUserPro?: (uid: string, grant: boolean) => Promise<void>;
 }
 
 function downloadBlob(filename: string, content: string, mime: string) {
@@ -89,6 +91,7 @@ export function FilamentResourceTable({
   onBulkAction,
   onQuickWorkflow,
   onQuickPatch,
+  onToggleUserPro,
 }: FilamentResourceTableProps) {
   const meta = getResourceMeta(resource);
   const blueprint = RESOURCE_BLUEPRINTS[resource];
@@ -726,6 +729,45 @@ export function FilamentResourceTable({
                               >
                                 <CheckCircle2 className="w-3 h-3" />
                                 <span>Traiter</span>
+                              </button>
+                            )}
+
+                          {/* Quick confirm for appointments */}
+                          {resource === 'appointments' &&
+                            canWrite &&
+                            onQuickPatch &&
+                            String(row.status) === 'EN_ATTENTE' && (
+                              <button
+                                type="button"
+                                onClick={() => onQuickPatch(id, { status: 'CONFIRME' })}
+                                className="g-btn-tonal inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-xl cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>Confirmer</span>
+                              </button>
+                            )}
+
+                          {/* SUPER_ADMIN grant/revoke Pro on users */}
+                          {resource === 'users' &&
+                            userRole === 'SUPER_ADMIN' &&
+                            onToggleUserPro && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onToggleUserPro(id, String(row.subscriptionStatus || 'FREE') !== 'ACTIVE')
+                                }
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-xl cursor-pointer ${
+                                  String(row.subscriptionStatus || 'FREE') === 'ACTIVE'
+                                    ? 'bg-status-danger-subtle text-status-danger'
+                                    : 'bg-primary-subtle text-primary'
+                                }`}
+                              >
+                                <Crown className="w-3 h-3" />
+                                <span>
+                                  {String(row.subscriptionStatus || 'FREE') === 'ACTIVE'
+                                    ? 'Révoquer Pro'
+                                    : 'Activer Pro'}
+                                </span>
                               </button>
                             )}
 

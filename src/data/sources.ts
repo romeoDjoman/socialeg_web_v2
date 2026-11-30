@@ -128,7 +128,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     letter: 'C',
     domain: 'PROTECTION_MALADIE',
     definition: 'Système national obligatoire de couverture du risque maladie institué par la Loi n° 2014-131 du 24 mars 2014 et géré par l’IPS-CNAM au profit de l’ensemble des populations résidant en Côte d’Ivoire.',
-    legalReference: { label: 'Loi n° 2014-131 (CMU)', path: '/textes/loi-2014-131-cmu' },
+    legalReference: { label: 'Code de prévoyance sociale', path: '/codes/code-de-prevoyance-sociale' },
   },
   {
     term: 'Délégué du personnel',
@@ -191,14 +191,14 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     letter: 'R',
     domain: 'PREVOYANCE_SOCIALE',
     definition: 'Régime de protection sociale géré par l’IPS-CNPS couvrant les travailleurs exerçant une activité professionnelle pour leur propre compte (retraite, maternité, maladie, accidents).',
-    legalReference: { label: 'Décret n° 2019-637 (RSTI)', path: '/textes/decret-2019-637-rsti' },
+    legalReference: { label: 'Fiche pratique : pension de retraite CNPS', path: '/ressources/pension-retraite' },
   },
   {
     term: 'SMIG (Salaire Minimum Interprofessionnel Garanti)',
     letter: 'S',
     domain: 'DROIT_DU_TRAVAIL',
     definition: 'Plancher légal de rémunération mensuelle en dessous duquel aucun salarié relevant du secteur privé non agricole ne peut être rémunéré en Côte d’Ivoire. Revalorisé à 75 000 FCFA à compter du 1er janvier 2023 par le Décret n° 2022-988.',
-    legalReference: { label: 'Décret n° 2022-988 (SMIG)', path: '/textes/decret-2022-988-smig' },
+    legalReference: { label: 'Décret n° 2013-791 (SMIG)', path: '/textes/decret-n-2013-791-smig' },
   },
   {
     term: 'Tribunal du travail',

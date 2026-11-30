@@ -7,9 +7,13 @@ import {
   BookMarked,
   BookOpen,
   Briefcase,
+  Calendar,
   ChevronRight,
+  CreditCard,
+  Crown,
   ExternalLink,
   FileCode2,
+  FileSpreadsheet,
   FileText,
   FolderKanban,
   Gavel,
@@ -23,6 +27,7 @@ import {
   Newspaper,
   PanelLeftClose,
   PanelLeftOpen,
+  Receipt,
   RefreshCw,
   Scale,
   Search,
@@ -30,10 +35,13 @@ import {
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Tags,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { FEATURES } from '../config/features';
 import {
   ADMIN_NAV_GROUPS,
   ADMIN_RESOURCES,
@@ -58,9 +66,17 @@ const RESOURCE_ICONS: Record<AdminResourceKey, React.ComponentType<{ className?:
   international_instruments: Globe2,
   topic_dossiers: Library,
   news_articles: Newspaper,
+  analyses: FileSpreadsheet,
+  magazines: BookOpen,
+  categories: Tags,
   practical_resources: FolderKanban,
   glossary_entries: BookMarked,
   official_sources: Scale,
+  experts: UserCheck,
+  appointments: Calendar,
+  subscriptions: Crown,
+  payments: Receipt,
+  notifications: Bell,
   error_reports: AlertTriangle,
   contact_messages: Mail,
   user_alerts: Bell,
@@ -386,6 +402,24 @@ export function AdminPage() {
     await syncAfterMutation(resourceKey);
   };
 
+  const handleToggleUserPro = async (uid: string, grant: boolean) => {
+    const res = await authFetch(`/api/v1/admin/users/${encodeURIComponent(uid)}/subscription`, {
+      method: 'POST',
+      body: JSON.stringify(
+        grant
+          ? { action: 'grant', plan: 'PRO_ANNUAL', durationDays: 365 }
+          : { action: 'revoke' }
+      ),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      pushToast('error', data.error || 'Modification de l’abonnement refusée.');
+      return;
+    }
+    pushToast('success', grant ? 'Accès Socialeg Pro activé pour cet utilisateur.' : 'Accès Pro révoqué.');
+    await syncAfterMutation('users');
+  };
+
   const handleReseedCorpus = async () => {
     setReseeding(true);
     try {
@@ -424,10 +458,14 @@ export function AdminPage() {
 
   const accessibleNavGroups = useMemo(() => {
     if (!user) return [];
+    const disabledKeys: AdminResourceKey[] = FEATURES.EXPERTS_ENABLED ? [] : ['experts', 'appointments'];
     return ADMIN_NAV_GROUPS.map((group) => ({
       ...group,
       items: ADMIN_RESOURCES.filter(
-        (r) => r.group === group.id && canAccessResource(user.role, r.key)
+        (r) =>
+          r.group === group.id &&
+          !disabledKeys.includes(r.key) &&
+          canAccessResource(user.role, r.key)
       ),
     })).filter((g) => g.items.length > 0);
   }, [user]);
@@ -441,6 +479,10 @@ export function AdminPage() {
     if (key === 'contact_messages') {
       const newCount = overview.counts.new_contact_messages || 0;
       return newCount > 0 ? { count: newCount, alert: true } : { count: overview.counts.contact_messages || 0 };
+    }
+    if (key === 'appointments') {
+      const pending = overview.counts.pending_appointments || 0;
+      return pending > 0 ? { count: pending, alert: true } : { count: overview.counts.appointments || 0 };
     }
     if (key === 'dashboard') return null;
     const count = overview.counts[key];
@@ -831,6 +873,9 @@ export function AdminPage() {
               onBulkAction={(action, ids, val) => handleBulkAction(activeResource, action, ids, val)}
               onQuickWorkflow={activeResource === 'legal_documents' ? handleWorkflowTransition : undefined}
               onQuickPatch={(id, patch) => handleQuickPatch(activeResource, id, patch)}
+              onToggleUserPro={
+                activeResource === 'users' && user.role === 'SUPER_ADMIN' ? handleToggleUserPro : undefined
+              }
             />
           )}
         </main>

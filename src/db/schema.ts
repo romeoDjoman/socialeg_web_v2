@@ -21,8 +21,13 @@ export const users = pgTable('users', {
   email: text('email').notNull(),
   name: text('name').notNull(),
   organization: text('organization'),
+  phone: text('phone'),
+  avatarUrl: text('avatar_url'),
   profileType: text('profile_type').notNull().default('JURISTE_AVOCAT'),
   role: text('role').notNull().default('UTILISATEUR'),
+  subscriptionStatus: text('subscription_status').notNull().default('FREE'),
+  subscriptionPlan: text('subscription_plan'),
+  subscriptionEndsAt: timestamp('subscription_ends_at'),
   emailVerified: boolean('email_verified').notNull().default(false),
   isActive: boolean('is_active').notNull().default(true),
   lastLoginAt: timestamp('last_login_at').defaultNow(),
@@ -61,6 +66,7 @@ export const legalCodes = pgTable('legal_codes', {
     .$type<Array<{ date: string; label: string; description: string }>>()
     .notNull()
     .default([]),
+  accessLevel: text('access_level').notNull().default('FREE'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
@@ -126,6 +132,7 @@ export const legalDocuments = pgTable('legal_documents', {
   versions: jsonb('versions').$type<LegalTextVersion[]>().notNull().default([]),
   workflowStatus: text('workflow_status').notNull().default('BROUILLON'),
   isDemoData: boolean('is_demo_data').notNull().default(false),
+  isPremium: boolean('is_premium').notNull().default(false),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
@@ -301,6 +308,8 @@ export const practicalResources = pgTable('practical_resources', {
     .$type<Array<{ label: string; path: string }>>()
     .notNull()
     .default([]),
+  isPremium: boolean('is_premium').notNull().default(false),
+  downloadCount: integer('download_count').notNull().default(0),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
@@ -440,6 +449,143 @@ export const siteSettings = pgTable('site_settings', {
   description: text('description').notNull().default(''),
   updatedBy: text('updated_by').notNull().default('Système'),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// 21. Editorial Categories (Doctrine, Fiche d'Expert, Jurisprudence, Conseils)
+export const categories = pgTable('categories', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  slug: text('slug').notNull().unique(),
+  colorCode: text('color_code').notNull().default('#2A4DD0'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// 22. Legal Experts Directory (Annuaire d'experts & prise de RDV)
+export const experts = pgTable('experts', {
+  id: text('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  fullName: text('full_name').notNull(),
+  profession: text('profession').notNull(),
+  speciality: text('speciality').notNull().default('Droit social'),
+  bio: text('bio').notNull().default(''),
+  avatarUrl: text('avatar_url'),
+  email: text('email'),
+  phone: text('phone'),
+  organization: text('organization'),
+  availability: text('availability'),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// 23. Doctrinal Analyses (Analyses & Doctrine)
+export const analyses = pgTable('analyses', {
+  id: text('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  title: text('title').notNull(),
+  excerpt: text('excerpt').notNull().default(''),
+  content: text('content').notNull(),
+  categoryId: text('category_id')
+    .notNull()
+    .default('cat-2'),
+  expertId: text('expert_id')
+    .notNull()
+    .default('exp-1'),
+  readingTimeMinutes: integer('reading_time_minutes').notNull().default(6),
+  viewCount: integer('view_count').notNull().default(0),
+  isPremium: boolean('is_premium').notNull().default(true),
+  status: text('status').notNull().default('PUBLISHED'), // DRAFT | PUBLISHED
+  publishedAt: text('published_at').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// 24. Legal Magazines & Reviews (Revues & Magazines PDF)
+export const magazines = pgTable('magazines', {
+  id: text('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  title: text('title').notNull(),
+  description: text('description').notNull().default(''),
+  issueNumber: text('issue_number').notNull().default('N° 1'),
+  publishedDate: text('published_date').notNull(),
+  coverImageUrl: text('cover_image_url'),
+  pdfUrl: text('pdf_url'),
+  isPremium: boolean('is_premium').notNull().default(true),
+  status: text('status').notNull().default('PUBLISHED'), // DRAFT | PUBLISHED
+  downloadCount: integer('download_count').notNull().default(0),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// 25. Expert Appointments (Demandes de rendez-vous avec un expert)
+export const appointments = pgTable('appointments', {
+  id: text('id').primaryKey(),
+  userUid: text('user_uid')
+    .notNull()
+    .references(() => users.uid, { onDelete: 'cascade' }),
+  expertId: text('expert_id')
+    .notNull()
+    .references(() => experts.id, { onDelete: 'cascade' }),
+  requesterName: text('requester_name').notNull(),
+  requesterEmail: text('requester_email').notNull(),
+  requesterPhone: text('requester_phone'),
+  preferredDate: text('preferred_date').notNull(),
+  subject: text('subject').notNull(),
+  notes: text('notes'),
+  status: text('status').notNull().default('EN_ATTENTE'), // EN_ATTENTE | CONFIRME | TERMINE | ANNULE
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// 26. Recurring Subscriptions (Abonnements Socialeg Pro — pas d'achat ponctuel)
+export const subscriptions = pgTable('subscriptions', {
+  id: text('id').primaryKey(),
+  userUid: text('user_uid')
+    .notNull()
+    .references(() => users.uid, { onDelete: 'cascade' }),
+  plan: text('plan').notNull(), // PRO_MONTHLY | PRO_ANNUAL | ENTERPRISE_ANNUAL
+  billingCycle: text('billing_cycle').notNull().default('MONTHLY'), // MONTHLY | ANNUAL
+  status: text('status').notNull().default('ACTIVE'), // ACTIVE | PAST_DUE | CANCELED
+  provider: text('provider').notNull(), // CINETPAY | STRIPE | ADMIN_GRANT
+  externalCustomerId: text('external_customer_id'),
+  externalSubscriptionId: text('external_subscription_id'),
+  amount: integer('amount').notNull().default(0),
+  currency: text('currency').notNull().default('XOF'),
+  startDate: timestamp('start_date').defaultNow().notNull(),
+  endDate: timestamp('end_date').notNull(),
+  canceledAt: timestamp('canceled_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// 27. Subscription Payments Ledger (Stripe & CinetPay transactions)
+export const payments = pgTable('payments', {
+  id: text('id').primaryKey(),
+  userUid: text('user_uid')
+    .notNull()
+    .references(() => users.uid, { onDelete: 'cascade' }),
+  subscriptionId: text('subscription_id').references(() => subscriptions.id, { onDelete: 'set null' }),
+  transactionId: text('transaction_id').notNull().unique(),
+  amount: integer('amount').notNull(),
+  currency: text('currency').notNull().default('XOF'),
+  status: text('status').notNull().default('PENDING'), // PENDING | COMPLETED | FAILED | REFUNDED
+  provider: text('provider').notNull(), // CINETPAY | STRIPE | ADMIN_GRANT
+  paymentMethod: text('payment_method'),
+  metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// 28. Notifications Center (Broadcast & user-targeted notifications)
+export const notifications = pgTable('notifications', {
+  id: text('id').primaryKey(),
+  userUid: text('user_uid'), // null = broadcast to all readers
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  category: text('category').notNull().default('SYSTEME'), // ACTUALITE | ANALYSE | REVUE | ABONNEMENT | SYSTEME
+  linkPath: text('link_path'),
+  readByUids: jsonb('read_by_uids').$type<string[]>().notNull().default([]),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
 // Relations

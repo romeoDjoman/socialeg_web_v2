@@ -9,6 +9,7 @@ import {
 } from '../components/LegalBadges';
 import { formatFrenchDate } from '../lib/versionDiff';
 import { useApp } from '../context/AppContext';
+import { PremiumPaywall, ProBadge } from '../components/PremiumPaywall';
 
 export function JurisprudencePage() {
   const { slug } = useParams<{ slug?: string }>();
@@ -275,7 +276,7 @@ export function JurisprudencePage() {
 
 export function CollectiveAgreementsPage() {
   const { slug } = useParams<{ slug?: string }>();
-  const { agreements, isBookmarked, toggleBookmark } = useApp();
+  const { agreements, isBookmarked, toggleBookmark, hasProAccess } = useApp();
   const [sectorFilter, setSectorFilter] = useState('ALL');
   const [query, setQuery] = useState('');
   const [errorModalOpen, setErrorModalOpen] = useState(false);
@@ -329,18 +330,39 @@ export function CollectiveAgreementsPage() {
             </section>
 
             <section className="g-card-elevated p-6 sm:p-8">
-              <h2 className="font-serif text-2xl font-semibold text-foreground mb-4">
-                Dispositions essentielles référencées
-              </h2>
-              <div className="divide-y divide-border">
-                {cc.keyProvisions.map((prov, idx) => (
-                  <article key={idx} className="py-4 first:pt-0 last:pb-0">
-                    <p className="text-xs uppercase tracking-wider font-semibold text-primary">{prov.articleRef}</p>
-                    <h3 className="font-serif text-lg font-semibold text-foreground mt-0.5">{prov.title}</h3>
-                    <p className="text-sm text-foreground mt-2 leading-relaxed">{prov.content}</p>
-                  </article>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 className="font-serif text-2xl font-semibold text-foreground">
+                  Dispositions essentielles référencées ({cc.keyProvisions.length})
+                </h2>
+                {cc.keyProvisions.length > 15 && <ProBadge isPremium />}
               </div>
+              {(() => {
+                const isGated = cc.keyProvisions.length > 15 && !hasProAccess;
+                const visibleProvisions = isGated ? cc.keyProvisions.slice(0, 15) : cc.keyProvisions;
+                const remainingCount = cc.keyProvisions.length - visibleProvisions.length;
+                return (
+                  <>
+                    <div className="divide-y divide-border">
+                      {visibleProvisions.map((prov, idx) => (
+                        <article key={idx} className="py-4 first:pt-0 last:pb-0">
+                          <p className="text-xs uppercase tracking-wider font-semibold text-primary">{prov.articleRef}</p>
+                          <h3 className="font-serif text-lg font-semibold text-foreground mt-0.5">{prov.title}</h3>
+                          <p className="text-sm text-foreground mt-2 leading-relaxed">{prov.content}</p>
+                        </article>
+                      ))}
+                    </div>
+                    {isGated && (
+                      <div className="mt-8">
+                        <PremiumPaywall
+                          contentKind={`Convention collective intégrale (${cc.keyProvisions.length} articles)`}
+                          title={`Accédez aux ${remainingCount} articles suivants de la Convention collective`}
+                          description="Les 15 premiers articles de la Convention collective interprofessionnelle sont en accès libre. Activez Socialeg Pro pour consulter l’intégralité des dispositions conventionnelles."
+                        />
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </section>
 
             {cc.amendments.length > 0 && (

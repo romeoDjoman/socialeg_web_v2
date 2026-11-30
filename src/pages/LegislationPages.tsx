@@ -21,6 +21,8 @@ import {
   ErrorReportModal,
   LegalStatusText,
 } from '../components/LegalBadges';
+import { PremiumPaywall, ProBadge } from '../components/PremiumPaywall';
+import { OfficialExportButtons, ReaderSettingsControl } from '../components/ReaderSettingsControl';
 import { computeWordDiff, formatFrenchDate, formatLegalCitation, resolveVersionAtDate } from '../lib/versionDiff';
 import type { LegalDomain, LegalStatus } from '../types/legal';
 
@@ -181,6 +183,7 @@ export function LegislationListPage() {
                 <LegalStatusText status={doc.status as LegalStatus} />
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">Entrée en vigueur : {formatFrenchDate(doc.effectiveDate)}</span>
+                <ProBadge isPremium={doc.isPremium} />
               </div>
 
               <h2 className="font-serif text-xl font-semibold text-foreground">
@@ -219,7 +222,7 @@ export function LegislationListPage() {
 export function LegalTextPage({ initialTab }: { initialTab?: 'texte' | 'versions' | 'comparaison' }) {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
-  const { publishedDocuments, isBookmarked, toggleBookmark, recordVisit } = useApp();
+  const { publishedDocuments, isBookmarked, toggleBookmark, recordVisit, hasProAccess, readingTheme } = useApp();
 
   const doc = useMemo(() => {
     return publishedDocuments.find((d) => d.slug === slug);
@@ -238,6 +241,7 @@ export function LegalTextPage({ initialTab }: { initialTab?: 'texte' | 'versions
   const [compareLeftId, setCompareLeftId] = useState<string>('');
   const [compareRightId, setCompareRightId] = useState<string>('');
   const [errorModalOpen, setErrorModalOpen] = useState(false);
+  const [exportPaywallMsg, setExportPaywallMsg] = useState<string | null>(null);
 
   useEffect(() => {
     setActiveTab(derivedTab);
@@ -398,11 +402,36 @@ export function LegalTextPage({ initialTab }: { initialTab?: 'texte' | 'versions
         </div>
       </div>
 
+      {/* Reading comfort & official exports */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 no-print">
+        <ReaderSettingsControl />
+        <OfficialExportButtons
+          pdfUrl={`/api/v1/export/documents/${doc.slug}/pdf`}
+          docxUrl={`/api/v1/export/documents/${doc.slug}/docx`}
+          slug={doc.slug}
+          onRequireSubscription={(msg: string) => setExportPaywallMsg(msg)}
+        />
+      </div>
+
+      {exportPaywallMsg && (
+        <div className="mt-4 no-print">
+          <PremiumPaywall
+            compact
+            contentKind="Export officiel PDF & Word"
+            title="L’export officiel PDF / Word (.docx) est réservé aux abonnés Socialeg Pro"
+            description={exportPaywallMsg}
+          />
+        </div>
+      )}
+
       {/* Main Content + Right Metadata */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6">
         <div className="lg:col-span-8">
           {activeTab === 'texte' && (
-            <article className="g-card-elevated p-6 sm:p-8">
+            <article
+              data-reading-theme={readingTheme}
+              className="reading-surface g-card-elevated p-6 sm:p-8"
+            >
               {consultDate && !versionByDate && (
                 <div className="mb-6 bg-surface-secondary rounded-md px-4 py-3 text-sm text-foreground">
                   Aucune version enregistrée de ce texte n’était en vigueur à la date du{' '}
@@ -412,7 +441,10 @@ export function LegalTextPage({ initialTab }: { initialTab?: 'texte' | 'versions
 
               <div className="pb-4 mb-6 border-b border-border flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-medium text-primary">{activeVersion?.versionLabel}</p>
+                  <p className="text-xs font-medium text-primary flex items-center gap-2">
+                    <span>{activeVersion?.versionLabel}</span>
+                    <ProBadge isPremium={doc.isPremium} />
+                  </p>
                   <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
                     Applicable depuis le {formatFrenchDate(activeVersion?.validFrom)}
                     {activeVersion?.validTo ? ` jusqu’au ${formatFrenchDate(activeVersion.validTo)}` : ''}
@@ -428,18 +460,36 @@ export function LegalTextPage({ initialTab }: { initialTab?: 'texte' | 'versions
                 <p className="text-sm text-foreground leading-relaxed">{doc.summary}</p>
               </div>
 
-              <div className="legal-prose space-y-6">
-                {activeVersion?.sections.map((section, idx) => (
-                  <section key={idx} className="space-y-3">
-                    <h2 className="font-serif text-xl font-semibold text-foreground">{section.heading}</h2>
-                    {section.paragraphs.map((p, pIdx) => (
-                      <p key={pIdx} className="text-foreground">
-                        {p}
-                      </p>
-                    ))}
-                  </section>
-                ))}
-              </div>
+              {(() => {
+                const sections = activeVersion?.sections || [];
+                const locked = Boolean(doc.isPremium && !hasProAccess);
+                const visibleSections = locked ? sections.slice(0, 2) : sections;
+                return (
+                  <>
+                    <div className="legal-prose space-y-6">
+                      {visibleSections.map((section, idx) => (
+                        <section key={idx} className="space-y-3">
+                          <h2 className="font-serif text-xl font-semibold text-foreground">{section.heading}</h2>
+                          {section.paragraphs.map((p, pIdx) => (
+                            <p key={pIdx} className="text-foreground">
+                              {p}
+                            </p>
+                          ))}
+                        </section>
+                      ))}
+                    </div>
+                    {locked && (
+                      <div className="mt-8">
+                        <PremiumPaywall
+                          contentKind="Texte réglementaire Socialeg Pro"
+                          title={`Consultez l’intégralité de ${doc.reference}`}
+                          description={`Vous consultez un aperçu gratuit (${visibleSections.length} sur ${sections.length} section(s)). Abonnez-vous à Socialeg Pro pour accéder au texte intégral et aux exports officiels PDF / Word.`}
+                        />
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
 
               {doc.slug === 'loi-2015-532-code-travail' && (
                 <div className="mt-8 pt-6 border-t border-border flex flex-wrap items-center justify-between gap-4">

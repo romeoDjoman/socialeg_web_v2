@@ -1,17 +1,22 @@
-import { count } from 'drizzle-orm';
+import { and, count, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
+  analyses,
   auditLogs,
+  categories,
   codeArticles,
   collectiveAgreements,
   contactMessages,
   courtDecisions,
   errorReports,
+  experts,
   glossaryEntries,
   internationalInstruments,
   legalCodes,
   legalDocuments,
+  magazines,
   newsArticles,
+  notifications,
   officialSources,
   practicalResources,
   siteSettings,
@@ -25,11 +30,40 @@ import {
   INTERNATIONAL_INSTRUMENTS,
 } from '../data/collectiveAndIntlData.ts';
 import {
-  NEWS_ARTICLES,
   PRACTICAL_RESOURCES,
   TOPIC_DOSSIERS,
 } from '../data/topicsAndResourcesData.ts';
+import {
+  EDITORIAL_CATEGORIES,
+  LEGAL_ANALYSES,
+  LEGAL_EXPERTS,
+  LEGAL_MAGAZINES,
+  REAL_NEWS_ARTICLES,
+} from '../data/editorialExtrasData.ts';
 import { GLOSSARY_ENTRIES, OFFICIAL_SOURCES } from '../data/sources.ts';
+
+const CORPUS_DATA_VERSION = 'socialeg_data_2026_11_29_v3';
+
+const LEGACY_DEMO_DOC_IDS = [
+  'doc-decret-2019-637',
+  'doc-decret-2022-988',
+  'doc-decret-96-201',
+  'doc-decret-96-203',
+  'doc-draft-arrete-sst',
+  'doc-loi-2014-131',
+  'doc-loi-2015-532',
+  'doc-ord-2012-03',
+];
+
+const LEGACY_DEMO_AGREEMENT_IDS = ['cc-banques', 'cc-btp'];
+
+const LEGACY_DEMO_RESOURCE_IDS = [
+  'res-calendrier-employeur',
+  'res-guide-embauche',
+  'res-guide-licenciement-salarie',
+  'res-modele-certificat-travail',
+  'res-repertoire-institutions',
+];
 
 let seedPromise: Promise<void> | null = null;
 let seeded = false;
@@ -77,17 +111,33 @@ const DEFAULT_SETTINGS = [
   },
 ];
 
+function chunkArray<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
 async function runSeed(forceCheckAll = false): Promise<void> {
   try {
     if (!forceCheckAll) {
       const [{ total }] = await db.select({ total: count() }).from(legalCodes);
-      if (Number(total) > 0) {
+      const [versionRow] = await db
+        .select({ value: siteSettings.value })
+        .from(siteSettings)
+        .where(eq(siteSettings.key, 'corpus_data_version'))
+        .limit(1);
+
+      if (Number(total) > 0 && versionRow?.value === CORPUS_DATA_VERSION) {
         seeded = true;
         return;
       }
     }
 
-    // 1. Legal Codes & Articles
+    // 1. Legal Codes & Articles (complete official verbatim corpus)
+    const allValidArticleIds: string[] = [];
+
     for (const code of LEGAL_CODES) {
       await db
         .insert(legalCodes)
@@ -115,122 +165,179 @@ async function runSeed(forceCheckAll = false): Promise<void> {
           hierarchy: code.hierarchy,
           modifyingTexts: code.modifyingTexts,
           timelineDates: code.timelineDates,
+          accessLevel: 'FREE',
         })
-        .onConflictDoNothing();
+        .onConflictDoUpdate({
+          target: legalCodes.id,
+          set: {
+            slug: sql`excluded.slug`,
+            title: sql`excluded.title`,
+            officialTitle: sql`excluded.official_title`,
+            reference: sql`excluded.reference`,
+            domain: sql`excluded.domain`,
+            adoptionDate: sql`excluded.adoption_date`,
+            promulgationDate: sql`excluded.promulgation_date`,
+            publicationDate: sql`excluded.publication_date`,
+            effectiveDate: sql`excluded.effective_date`,
+            issuingAuthority: sql`excluded.issuing_authority`,
+            officialSource: sql`excluded.official_source`,
+            sourceReference: sql`excluded.source_reference`,
+            sourceUrl: sql`excluded.source_url`,
+            pdfAvailable: sql`excluded.pdf_available`,
+            pdfNotice: sql`excluded.pdf_notice`,
+            status: sql`excluded.status`,
+            consolidationType: sql`excluded.consolidation_type`,
+            lastVerifiedAt: sql`excluded.last_verified_at`,
+            description: sql`excluded.description`,
+            hierarchy: sql`excluded.hierarchy`,
+            modifyingTexts: sql`excluded.modifying_texts`,
+            timelineDates: sql`excluded.timeline_dates`,
+            updatedAt: new Date(),
+          },
+        });
 
-      for (let i = 0; i < code.articles.length; i += 1) {
-        const art = code.articles[i];
+      const articleRows = code.articles.map((art, i) => {
+        allValidArticleIds.push(art.id);
+        return {
+          id: art.id,
+          codeId: code.id,
+          codeSlug: art.codeSlug,
+          number: art.number,
+          title: art.title || null,
+          nodeId: art.nodeId,
+          hierarchyPath: art.hierarchyPath,
+          status: art.status,
+          effectiveDate: art.effectiveDate,
+          officialSource: art.officialSource,
+          sourceReference: art.sourceReference,
+          lastVerifiedAt: art.lastVerifiedAt,
+          isVerbatimVerified: art.isVerbatimVerified,
+          availabilityNote: art.availabilityNote || null,
+          versions: art.versions,
+          relatedArticleIds: art.relatedArticleIds,
+          relatedTopicSlugs: art.relatedTopicSlugs,
+          editorialCommentary: art.editorialCommentary || null,
+          sortOrder: i,
+        };
+      });
+
+      for (const batch of chunkArray(articleRows, 100)) {
         await db
           .insert(codeArticles)
-          .values({
-            id: art.id,
-            codeId: code.id,
-            codeSlug: art.codeSlug,
-            number: art.number,
-            title: art.title || null,
-            nodeId: art.nodeId,
-            hierarchyPath: art.hierarchyPath,
-            status: art.status,
-            effectiveDate: art.effectiveDate,
-            officialSource: art.officialSource,
-            sourceReference: art.sourceReference,
-            lastVerifiedAt: art.lastVerifiedAt,
-            isVerbatimVerified: art.isVerbatimVerified,
-            availabilityNote: art.availabilityNote || null,
-            versions: art.versions,
-            relatedArticleIds: art.relatedArticleIds,
-            relatedTopicSlugs: art.relatedTopicSlugs,
-            editorialCommentary: art.editorialCommentary || null,
-            sortOrder: i,
-          })
-          .onConflictDoNothing();
+          .values(batch)
+          .onConflictDoUpdate({
+            target: codeArticles.id,
+            set: {
+              codeId: sql`excluded.code_id`,
+              codeSlug: sql`excluded.code_slug`,
+              number: sql`excluded.number`,
+              title: sql`excluded.title`,
+              nodeId: sql`excluded.node_id`,
+              hierarchyPath: sql`excluded.hierarchy_path`,
+              status: sql`excluded.status`,
+              effectiveDate: sql`excluded.effective_date`,
+              officialSource: sql`excluded.official_source`,
+              sourceReference: sql`excluded.source_reference`,
+              lastVerifiedAt: sql`excluded.last_verified_at`,
+              isVerbatimVerified: sql`excluded.is_verbatim_verified`,
+              availabilityNote: sql`excluded.availability_note`,
+              versions: sql`excluded.versions`,
+              relatedArticleIds: sql`excluded.related_article_ids`,
+              relatedTopicSlugs: sql`excluded.related_topic_slugs`,
+              editorialCommentary: sql`excluded.editorial_commentary`,
+              sortOrder: sql`excluded.sort_order`,
+              updatedAt: new Date(),
+            },
+          });
       }
     }
 
-    // 2. Legal Documents (including editorial draft in verification queue)
-    const docsToSeed = [
-      ...LEGAL_DOCUMENTS,
-      {
-        id: 'doc-draft-arrete-sst',
-        slug: 'projet-fiche-arrete-comite-sante-securite',
-        title: 'Arrêté relatif au fonctionnement des Comités de Santé et Sécurité au Travail (CSST)',
-        officialTitle: 'Notice en cours de vérification — Arrêté d’application sur les CSST',
-        category: 'ARRETE' as const,
-        domain: 'DROIT_DU_TRAVAIL' as const,
-        reference: 'Arrêté MEPS — Référence JORCI à vérifier',
-        adoptionDate: '2026-09-10',
-        publicationDate: '2026-09-10',
-        effectiveDate: '2026-09-10',
-        issuingAuthority: 'Ministère de l’Emploi et de la Protection sociale',
-        officialSource: 'MEPS (Extraction préliminaire)',
-        sourceReference: 'En attente de collationnement sur le numéro JORCI officiel',
-        pdfAvailable: false,
-        pdfNotice: 'Import en attente de validation juridique par un juriste validateur.',
-        status: 'STATUT_A_VERIFIER' as const,
-        consolidationType: 'CONSOLIDATION_SOCIALEG' as const,
-        lastVerifiedAt: '2026-10-18',
-        summary: 'Document importé en file de vérification éditoriale : rappel des seuils d’effectifs et missions des CSST.',
-        keywords: ['CSST', 'santé au travail', 'sécurité', 'prévention'],
-        relatedSlugs: ['loi-2015-532-code-travail'],
-        workflowStatus: 'EN_VERIFICATION' as const,
-        isDemoData: true,
-        versions: [
-          {
-            id: 'v-draft-csst',
-            versionLabel: 'Extraction en cours de contrôle',
-            validFrom: '2026-09-10',
-            modifyingText: 'Import structuré initial',
-            sourceJustification: 'Contrôle JORCI requis avant validation',
-            consolidationType: 'CONSOLIDATION_SOCIALEG' as const,
-            validatedBy: 'En attente',
-            validatedAt: '2026-10-18',
-            status: 'STATUT_A_VERIFIER' as const,
-            sections: [
-              {
-                heading: 'Texte en attente de collationnement',
-                paragraphs: [
-                  'Ce document se trouve en statut « En vérification » dans le back-office éditorial. Il n’est pas exposé dans le corpus public tant qu’un juriste validateur et un administrateur documentaire n’ont pas complété le workflow.',
-                ],
-              },
-            ],
-          },
-        ],
-      },
-    ];
+    if (allValidArticleIds.length > 0) {
+      await db.delete(codeArticles).where(notInArray(codeArticles.id, allValidArticleIds));
+    }
 
-    for (const doc of docsToSeed) {
+    // 2. Legal Documents (replace legacy demo notices with all 44 verified official texts)
+    const newDocIds = LEGAL_DOCUMENTS.map((d) => d.id);
+    const newDocSlugs = LEGAL_DOCUMENTS.map((d) => d.slug);
+
+    await db
+      .delete(legalDocuments)
+      .where(
+        or(
+          eq(legalDocuments.isDemoData, true),
+          inArray(legalDocuments.id, LEGACY_DEMO_DOC_IDS),
+          and(inArray(legalDocuments.slug, newDocSlugs), notInArray(legalDocuments.id, newDocIds))
+        )
+      );
+
+    const documentRows = LEGAL_DOCUMENTS.map((doc, idx) => ({
+      id: doc.id,
+      slug: doc.slug,
+      title: doc.title,
+      officialTitle: doc.officialTitle,
+      category: doc.category,
+      domain: doc.domain,
+      reference: doc.reference,
+      adoptionDate: doc.adoptionDate,
+      promulgationDate: doc.promulgationDate || null,
+      publicationDate: doc.publicationDate,
+      effectiveDate: doc.effectiveDate,
+      issuingAuthority: doc.issuingAuthority,
+      officialSource: doc.officialSource,
+      sourceReference: doc.sourceReference,
+      sourceUrl: doc.sourceUrl || null,
+      sourceSha256: doc.sourceSha256 || null,
+      pdfAvailable: doc.pdfAvailable,
+      pdfNotice: doc.pdfNotice,
+      status: doc.status,
+      consolidationType: doc.consolidationType,
+      lastVerifiedAt: doc.lastVerifiedAt,
+      summary: doc.summary,
+      keywords: doc.keywords,
+      relatedSlugs: doc.relatedSlugs,
+      versions: doc.versions,
+      workflowStatus: doc.workflowStatus,
+      isDemoData: Boolean(doc.isDemoData),
+      isPremium: typeof doc.isPremium === 'boolean' ? doc.isPremium : idx >= 10,
+    }));
+
+    for (const batch of chunkArray(documentRows, 25)) {
       await db
         .insert(legalDocuments)
-        .values({
-          id: doc.id,
-          slug: doc.slug,
-          title: doc.title,
-          officialTitle: doc.officialTitle,
-          category: doc.category,
-          domain: doc.domain,
-          reference: doc.reference,
-          adoptionDate: doc.adoptionDate,
-          promulgationDate: doc.promulgationDate || null,
-          publicationDate: doc.publicationDate,
-          effectiveDate: doc.effectiveDate,
-          issuingAuthority: doc.issuingAuthority,
-          officialSource: doc.officialSource,
-          sourceReference: doc.sourceReference,
-          sourceUrl: doc.sourceUrl || null,
-          sourceSha256: doc.sourceSha256 || null,
-          pdfAvailable: doc.pdfAvailable,
-          pdfNotice: doc.pdfNotice,
-          status: doc.status,
-          consolidationType: doc.consolidationType,
-          lastVerifiedAt: doc.lastVerifiedAt,
-          summary: doc.summary,
-          keywords: doc.keywords,
-          relatedSlugs: doc.relatedSlugs,
-          versions: doc.versions,
-          workflowStatus: doc.workflowStatus,
-          isDemoData: Boolean(doc.isDemoData),
-        })
-        .onConflictDoNothing();
+        .values(batch)
+        .onConflictDoUpdate({
+          target: legalDocuments.id,
+          set: {
+            slug: sql`excluded.slug`,
+            title: sql`excluded.title`,
+            officialTitle: sql`excluded.official_title`,
+            category: sql`excluded.category`,
+            domain: sql`excluded.domain`,
+            reference: sql`excluded.reference`,
+            adoptionDate: sql`excluded.adoption_date`,
+            promulgationDate: sql`excluded.promulgation_date`,
+            publicationDate: sql`excluded.publication_date`,
+            effectiveDate: sql`excluded.effective_date`,
+            issuingAuthority: sql`excluded.issuing_authority`,
+            officialSource: sql`excluded.official_source`,
+            sourceReference: sql`excluded.source_reference`,
+            sourceUrl: sql`excluded.source_url`,
+            sourceSha256: sql`excluded.source_sha256`,
+            pdfAvailable: sql`excluded.pdf_available`,
+            pdfNotice: sql`excluded.pdf_notice`,
+            status: sql`excluded.status`,
+            consolidationType: sql`excluded.consolidation_type`,
+            lastVerifiedAt: sql`excluded.last_verified_at`,
+            summary: sql`excluded.summary`,
+            keywords: sql`excluded.keywords`,
+            relatedSlugs: sql`excluded.related_slugs`,
+            versions: sql`excluded.versions`,
+            workflowStatus: sql`excluded.workflow_status`,
+            isDemoData: sql`excluded.is_demo_data`,
+            isPremium: sql`excluded.is_premium`,
+            updatedAt: new Date(),
+          },
+        });
     }
 
     // 3. Court Decisions
@@ -265,7 +372,11 @@ async function runSeed(forceCheckAll = false): Promise<void> {
         .onConflictDoNothing();
     }
 
-    // 4. Collective Agreements
+    // 4. Collective Agreements (remove placeholder entries, upsert full 106-article CCI 1977)
+    await db
+      .delete(collectiveAgreements)
+      .where(inArray(collectiveAgreements.id, LEGACY_DEMO_AGREEMENT_IDS));
+
     for (const ag of COLLECTIVE_AGREEMENTS) {
       await db
         .insert(collectiveAgreements)
@@ -288,7 +399,28 @@ async function runSeed(forceCheckAll = false): Promise<void> {
           amendments: ag.amendments,
           relatedCodeArticlePaths: ag.relatedCodeArticlePaths,
         })
-        .onConflictDoNothing();
+        .onConflictDoUpdate({
+          target: collectiveAgreements.id,
+          set: {
+            slug: sql`excluded.slug`,
+            title: sql`excluded.title`,
+            sector: sql`excluded.sector`,
+            branch: sql`excluded.branch`,
+            signatureDate: sql`excluded.signature_date`,
+            effectiveDate: sql`excluded.effective_date`,
+            scope: sql`excluded.scope`,
+            signatories: sql`excluded.signatories`,
+            status: sql`excluded.status`,
+            extensionInfo: sql`excluded.extension_info`,
+            officialSource: sql`excluded.official_source`,
+            lastVerifiedAt: sql`excluded.last_verified_at`,
+            summary: sql`excluded.summary`,
+            keyProvisions: sql`excluded.key_provisions`,
+            amendments: sql`excluded.amendments`,
+            relatedCodeArticlePaths: sql`excluded.related_code_article_paths`,
+            updatedAt: new Date(),
+          },
+        });
     }
 
     // 5. International Instruments
@@ -343,11 +475,20 @@ async function runSeed(forceCheckAll = false): Promise<void> {
           author: topic.author,
           editorialValidator: topic.editorialValidator,
         })
-        .onConflictDoNothing();
+        .onConflictDoUpdate({
+          target: topicDossiers.id,
+          set: {
+            referenceTexts: sql`excluded.reference_texts`,
+          },
+        });
     }
 
-    // 7. News Articles
-    for (const news of NEWS_ARTICLES) {
+    // 7. News Articles (7 real 2026 Côte d'Ivoire social law news articles)
+    const realNewsIds = REAL_NEWS_ARTICLES.map((n) => n.id);
+    if (realNewsIds.length > 0) {
+      await db.delete(newsArticles).where(notInArray(newsArticles.id, realNewsIds));
+    }
+    for (const news of REAL_NEWS_ARTICLES) {
       await db
         .insert(newsArticles)
         .values({
@@ -363,27 +504,227 @@ async function runSeed(forceCheckAll = false): Promise<void> {
           body: news.body,
           relatedLinks: news.relatedLinks,
         })
-        .onConflictDoNothing();
+        .onConflictDoUpdate({
+          target: newsArticles.id,
+          set: {
+            slug: sql`excluded.slug`,
+            title: sql`excluded.title`,
+            category: sql`excluded.category`,
+            stage: sql`excluded.stage`,
+            publishedAt: sql`excluded.published_at`,
+            source: sql`excluded.source`,
+            sourceRef: sql`excluded.source_ref`,
+            summary: sql`excluded.summary`,
+            body: sql`excluded.body`,
+            relatedLinks: sql`excluded.related_links`,
+            updatedAt: new Date(),
+          },
+        });
     }
 
-    // 8. Practical Resources
-    for (const res of PRACTICAL_RESOURCES) {
+    // 8. Practical Resources (98 verified Fiches Pratiques — first 20 free, remaining 78 Socialeg Pro)
+    const newResIds = PRACTICAL_RESOURCES.map((r) => r.id);
+    const newResSlugs = PRACTICAL_RESOURCES.map((r) => r.slug);
+
+    await db
+      .delete(practicalResources)
+      .where(
+        or(
+          inArray(practicalResources.id, LEGACY_DEMO_RESOURCE_IDS),
+          and(inArray(practicalResources.slug, newResSlugs), notInArray(practicalResources.id, newResIds))
+        )
+      );
+
+    const resourceRows = PRACTICAL_RESOURCES.map((res, idx) => ({
+      id: res.id,
+      slug: res.slug,
+      title: res.title,
+      kind: res.kind,
+      audience: res.audience,
+      updatedAt: res.updatedAt,
+      summary: res.summary,
+      disclaimer: res.disclaimer,
+      sections: res.sections,
+      relatedLinks: res.relatedLinks,
+      isPremium: typeof res.isPremium === 'boolean' ? res.isPremium : idx >= 20,
+    }));
+
+    for (const batch of chunkArray(resourceRows, 30)) {
       await db
         .insert(practicalResources)
-        .values({
-          id: res.id,
-          slug: res.slug,
-          title: res.title,
-          kind: res.kind,
-          audience: res.audience,
-          updatedAt: res.updatedAt,
-          summary: res.summary,
-          disclaimer: res.disclaimer,
-          sections: res.sections,
-          relatedLinks: res.relatedLinks,
-        })
-        .onConflictDoNothing();
+        .values(batch)
+        .onConflictDoUpdate({
+          target: practicalResources.id,
+          set: {
+            slug: sql`excluded.slug`,
+            title: sql`excluded.title`,
+            kind: sql`excluded.kind`,
+            audience: sql`excluded.audience`,
+            updatedAt: sql`excluded.updated_at`,
+            summary: sql`excluded.summary`,
+            disclaimer: sql`excluded.disclaimer`,
+            sections: sql`excluded.sections`,
+            relatedLinks: sql`excluded.related_links`,
+            isPremium: sql`excluded.is_premium`,
+          },
+        });
     }
+
+    // 8b. Editorial Categories
+    for (const cat of EDITORIAL_CATEGORIES) {
+      await db
+        .insert(categories)
+        .values({
+          id: cat.id,
+          name: cat.name,
+          slug: cat.slug,
+          colorCode: cat.colorCode,
+        })
+        .onConflictDoUpdate({
+          target: categories.id,
+          set: {
+            name: sql`excluded.name`,
+            slug: sql`excluded.slug`,
+            colorCode: sql`excluded.color_code`,
+          },
+        });
+    }
+
+    // 8c. Legal Experts Directory
+    for (const exp of LEGAL_EXPERTS) {
+      await db
+        .insert(experts)
+        .values({
+          id: exp.id,
+          slug: exp.slug,
+          fullName: exp.fullName,
+          profession: exp.profession,
+          speciality: exp.speciality,
+          bio: exp.bio,
+          avatarUrl: exp.avatarUrl || null,
+          email: exp.email || null,
+          phone: exp.phone || null,
+          organization: exp.organization || null,
+          availability: exp.availability || null,
+          isActive: exp.isActive,
+        })
+        .onConflictDoUpdate({
+          target: experts.id,
+          set: {
+            slug: sql`excluded.slug`,
+            fullName: sql`excluded.full_name`,
+            profession: sql`excluded.profession`,
+            speciality: sql`excluded.speciality`,
+            bio: sql`excluded.bio`,
+            organization: sql`excluded.organization`,
+            availability: sql`excluded.availability`,
+            isActive: sql`excluded.is_active`,
+            updatedAt: new Date(),
+          },
+        });
+    }
+
+    // 8d. Doctrinal Analyses (10 real analyses: 3 free, 7 Socialeg Pro)
+    for (const item of LEGAL_ANALYSES) {
+      await db
+        .insert(analyses)
+        .values({
+          id: item.id,
+          slug: item.slug,
+          title: item.title,
+          excerpt: item.excerpt,
+          content: item.content,
+          categoryId: item.categoryId,
+          expertId: item.expertId,
+          readingTimeMinutes: item.readingTimeMinutes,
+          viewCount: item.viewCount,
+          isPremium: item.isPremium,
+          status: item.status,
+          publishedAt: item.publishedAt,
+        })
+        .onConflictDoUpdate({
+          target: analyses.id,
+          set: {
+            slug: sql`excluded.slug`,
+            title: sql`excluded.title`,
+            excerpt: sql`excluded.excerpt`,
+            content: sql`excluded.content`,
+            categoryId: sql`excluded.category_id`,
+            expertId: sql`excluded.expert_id`,
+            readingTimeMinutes: sql`excluded.reading_time_minutes`,
+            isPremium: sql`excluded.is_premium`,
+            status: sql`excluded.status`,
+            publishedAt: sql`excluded.published_at`,
+            updatedAt: new Date(),
+          },
+        });
+    }
+
+    // 8e. Legal Magazines & Reviews (5 issues: 1 free discovery, 4 Socialeg Pro)
+    for (const mag of LEGAL_MAGAZINES) {
+      await db
+        .insert(magazines)
+        .values({
+          id: mag.id,
+          slug: mag.slug,
+          title: mag.title,
+          description: mag.description,
+          issueNumber: mag.issueNumber,
+          publishedDate: mag.publishedDate,
+          coverImageUrl: mag.coverImageUrl || null,
+          pdfUrl: mag.pdfUrl || null,
+          isPremium: mag.isPremium,
+          status: mag.status,
+          downloadCount: mag.downloadCount,
+        })
+        .onConflictDoUpdate({
+          target: magazines.id,
+          set: {
+            slug: sql`excluded.slug`,
+            title: sql`excluded.title`,
+            description: sql`excluded.description`,
+            issueNumber: sql`excluded.issue_number`,
+            publishedDate: sql`excluded.published_date`,
+            isPremium: sql`excluded.is_premium`,
+            status: sql`excluded.status`,
+            updatedAt: new Date(),
+          },
+        });
+    }
+
+    // 8f. Initial Broadcast Notifications
+    await db
+      .insert(notifications)
+      .values([
+        {
+          id: 'notif-welcome-2026-v2',
+          userUid: null,
+          title: 'Nouveautés Socialeg 2026 : Analyses, Revues PDF & Annuaire d’experts',
+          body: 'Consultez gratuitement le Code du travail et le Code de prévoyance sociale en intégralité, et découvrez nos 10 analyses doctrinales, 5 numéros de la Revue Sociale et la prise de rendez-vous avec nos experts.',
+          category: 'SYSTEME',
+          linkPath: '/analyses',
+          readByUids: [],
+        },
+        {
+          id: 'notif-news-smig-2026',
+          userUid: null,
+          title: 'Actualité sociale : SMIG 2026, CNPS et réformes de protection sociale',
+          body: 'Les 7 actualités juridiques vérifiées 2026 sont en ligne dans votre espace veille.',
+          category: 'ACTUALITE',
+          linkPath: '/actualites',
+          readByUids: [],
+        },
+        {
+          id: 'notif-pro-launch',
+          userUid: null,
+          title: 'Abonnement Socialeg Pro : CinetPay (Mobile Money CI) & Stripe disponibles',
+          body: 'Débloquez l’intégralité des analyses doctrinales, revues PDF, 98 fiches pratiques, textes réglementaires avancés et exports PDF/Word officiels.',
+          category: 'ABONNEMENT',
+          linkPath: '/abonnements',
+          readByUids: [],
+        },
+      ])
+      .onConflictDoNothing();
 
     // 9. Glossary Entries
     for (let i = 0; i < GLOSSARY_ENTRIES.length; i += 1) {
@@ -404,7 +745,13 @@ async function runSeed(forceCheckAll = false): Promise<void> {
           definition: g.definition,
           legalReference: g.legalReference || null,
         })
-        .onConflictDoNothing();
+        .onConflictDoUpdate({
+          target: glossaryEntries.id,
+          set: {
+            legalReference: sql`excluded.legal_reference`,
+            updatedAt: new Date(),
+          },
+        });
     }
 
     // 10. Official Sources
@@ -467,13 +814,14 @@ async function runSeed(forceCheckAll = false): Promise<void> {
           details: 'Initialisation du corpus juridique vérifié dans PostgreSQL (Cloud SQL).',
         },
         {
-          id: 'audit-init-2',
-          actor: 'Éditeur juridique',
-          role: 'EDITEUR_JURIDIQUE',
-          action: 'SOUMISSION_VERIFICATION',
-          resourceType: 'legal_documents',
-          target: 'Arrêté CSST (doc-draft-arrete-sst)',
-          details: 'Passage de IMPORTE à EN_VERIFICATION pour contrôle sur source officielle JORCI.',
+          id: 'audit-corpus-socialeg-data-2026-11-29',
+          actor: 'Comité éditorial Socialeg',
+          role: 'SUPER_ADMIN',
+          action: 'IMPORT_CORPUS_OFFICIEL',
+          resourceType: 'corpus',
+          target: `Corpus socialeg_data (${CORPUS_DATA_VERSION})`,
+          details:
+            'Intégration du corpus réel complet : 2 codes (562 articles), 44 textes législatifs et réglementaires, Convention collective interprofessionnelle 1977 (106 articles) et 98 fiches pratiques.',
         },
       ])
       .onConflictDoNothing();
@@ -481,6 +829,25 @@ async function runSeed(forceCheckAll = false): Promise<void> {
     for (const s of DEFAULT_SETTINGS) {
       await db.insert(siteSettings).values(s).onConflictDoNothing();
     }
+
+    await db
+      .insert(siteSettings)
+      .values({
+        key: 'corpus_data_version',
+        label: 'Version du corpus juridique',
+        category: 'EDITORIAL',
+        value: CORPUS_DATA_VERSION,
+        description: 'Identifiant de synchronisation automatique du corpus officiel Socialeg en base PostgreSQL.',
+        updatedBy: 'Système Socialeg',
+      })
+      .onConflictDoUpdate({
+        target: siteSettings.key,
+        set: {
+          value: CORPUS_DATA_VERSION,
+          updatedBy: 'Système Socialeg',
+          updatedAt: new Date(),
+        },
+      });
 
     seeded = true;
   } catch (error) {

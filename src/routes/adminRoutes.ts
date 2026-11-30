@@ -3,16 +3,22 @@ import { eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.ts';
 import {
+  analyses,
+  appointments,
+  categories,
   codeArticles,
   collectiveAgreements,
   contactMessages,
   courtDecisions,
   errorReports,
+  experts,
   glossaryEntries,
   internationalInstruments,
   legalCodes,
   legalDocuments,
+  magazines,
   newsArticles,
+  notifications,
   officialSources,
   practicalResources,
   siteSettings,
@@ -22,6 +28,7 @@ import {
 } from '../db/schema.ts';
 import {
   ADMIN_TABLES,
+  createNotificationRecord,
   deleteResourceRecords,
   getAdminOverviewStats,
   listResourceRecords,
@@ -39,7 +46,12 @@ import {
 } from '../lib/adminEngine.ts';
 import { canTransitionWorkflow, detectPotentialDuplicates } from '../lib/editorialWorkflow.ts';
 import { requireAuth, requireStaff, requireSuperAdmin, type AuthRequest } from '../middleware/auth.ts';
-import type { EditorialWorkflowStatus, UserRole } from '../types/legal';
+import {
+  activateUserSubscription,
+  getPlanDefinition,
+  revokeUserSubscription,
+} from '../services/subscriptionService.ts';
+import type { EditorialWorkflowStatus, SubscriptionPlanCode, UserRole } from '../types/legal';
 
 const router = express.Router();
 
@@ -116,6 +128,10 @@ router.get('/global-search', async (req: AuthRequest, res) => {
       'topic_dossiers',
       'news_articles',
       'practical_resources',
+      'analyses',
+      'magazines',
+      'experts',
+      'appointments',
       'glossary_entries',
       'official_sources',
       'error_reports',
@@ -550,6 +566,13 @@ router.post('/resources/:resource', async (req: AuthRequest, res) => {
       const id = `news-${Date.now()}`;
       const slug = d.slug?.trim() ? slugifyFrench(d.slug) : `${slugifyFrench(d.title).slice(0, 70)}-${Date.now().toString(36)}`;
       const [created] = await db.insert(newsArticles).values({ ...d, id, slug, updatedAt: new Date() }).returning();
+      await createNotificationRecord({
+        userUid: null,
+        title: `Nouvelle actualité : ${created.title}`,
+        body: created.summary.slice(0, 220),
+        category: 'ACTUALITE',
+        linkPath: `/actualites/${created.slug}`,
+      });
       await writeAuditLog({ actor, actorUid, role, action: 'CREATE', resourceType: resource, target: created.title, details: `${created.category} · ${created.stage}` });
       return res.status(201).json({ item: created });
     }
@@ -679,6 +702,155 @@ router.post('/resources/:resource', async (req: AuthRequest, res) => {
       return res.status(201).json({ item: created });
     }
 
+    if (resource === 'categories') {
+      const schema = z.object({
+        name: z.string().min(2).max(120),
+        slug: z.string().optional(),
+        colorCode: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default('#2A4DD0'),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'Catégorie éditoriale invalide.' });
+      const d = parsed.data;
+      const id = `cat-${Date.now()}`;
+      const slug = d.slug?.trim() ? slugifyFrench(d.slug) : slugifyFrench(d.name);
+      const [created] = await db.insert(categories).values({ id, name: d.name, slug, colorCode: d.colorCode }).returning();
+      await writeAuditLog({ actor, actorUid, role, action: 'CREATE', resourceType: resource, target: created.name, details: created.colorCode });
+      return res.status(201).json({ item: created });
+    }
+
+    if (resource === 'experts') {
+      const schema = z.object({
+        fullName: z.string().min(3).max(160),
+        slug: z.string().optional(),
+        profession: z.string().min(2).max(180),
+        speciality: z.string().min(2).max(180).default('Droit social'),
+        bio: z.string().min(10).max(3000),
+        avatarUrl: optionalUrl,
+        email: z.string().email().optional().nullable().or(z.literal('')),
+        phone: z.string().max(40).optional().nullable(),
+        organization: z.string().max(200).optional().nullable(),
+        availability: z.string().max(250).optional().nullable(),
+        isActive: z.boolean().default(true),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'Profil expert invalide.', details: parsed.error.flatten() });
+      const d = parsed.data;
+      const id = `exp-${Date.now()}`;
+      const slug = d.slug?.trim() ? slugifyFrench(d.slug) : `${slugifyFrench(d.fullName)}-${Date.now().toString(36)}`;
+      const [created] = await db
+        .insert(experts)
+        .values({
+          id,
+          slug,
+          fullName: d.fullName,
+          profession: d.profession,
+          speciality: d.speciality,
+          bio: d.bio,
+          avatarUrl: d.avatarUrl,
+          email: d.email || null,
+          phone: d.phone || null,
+          organization: d.organization || null,
+          availability: d.availability || null,
+          isActive: d.isActive,
+          updatedAt: new Date(),
+        })
+        .returning();
+      await writeAuditLog({ actor, actorUid, role, action: 'CREATE', resourceType: resource, target: created.fullName, details: created.speciality });
+      return res.status(201).json({ item: created });
+    }
+
+    if (resource === 'analyses') {
+      const schema = z.object({
+        title: z.string().min(5).max(300),
+        slug: z.string().optional(),
+        excerpt: z.string().min(10).max(1500),
+        content: z.string().min(30).max(50000),
+        categoryId: z.string().min(1).default('cat-2'),
+        expertId: z.string().min(1).default('exp-1'),
+        readingTimeMinutes: z.number().int().min(1).max(60).default(6),
+        isPremium: z.boolean().default(true),
+        status: z.enum(['DRAFT', 'PUBLISHED']).default('PUBLISHED'),
+        publishedAt: dateStr.default(today),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'Données d’analyse doctrinale invalides.', details: parsed.error.flatten() });
+      const d = parsed.data;
+      const id = `ana-${Date.now()}`;
+      const slug = d.slug?.trim() ? slugifyFrench(d.slug) : `${slugifyFrench(d.title).slice(0, 70)}-${Date.now().toString(36)}`;
+      const [created] = await db
+        .insert(analyses)
+        .values({ ...d, id, slug, viewCount: 0, updatedAt: new Date() })
+        .returning();
+      if (created.status === 'PUBLISHED') {
+        await createNotificationRecord({
+          userUid: null,
+          title: `Nouvelle analyse : ${created.title}`,
+          body: created.excerpt.slice(0, 220),
+          category: 'ANALYSE',
+          linkPath: `/analyses/${created.slug}`,
+        });
+      }
+      await writeAuditLog({ actor, actorUid, role, action: 'CREATE', resourceType: resource, target: created.title, details: `${created.status} · Pro: ${created.isPremium}` });
+      return res.status(201).json({ item: created });
+    }
+
+    if (resource === 'magazines') {
+      const schema = z.object({
+        title: z.string().min(3).max(250),
+        slug: z.string().optional(),
+        description: z.string().min(10).max(2500),
+        issueNumber: z.string().min(1).max(60).default('N° Hors-série'),
+        publishedDate: dateStr.default(today),
+        coverImageUrl: optionalUrl,
+        pdfUrl: optionalUrl,
+        isPremium: z.boolean().default(true),
+        status: z.enum(['DRAFT', 'PUBLISHED']).default('PUBLISHED'),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'Données de revue / magazine invalides.', details: parsed.error.flatten() });
+      const d = parsed.data;
+      const id = `mag-${Date.now()}`;
+      const slug = d.slug?.trim() ? slugifyFrench(d.slug) : `${slugifyFrench(d.title).slice(0, 60)}-${Date.now().toString(36)}`;
+      const [created] = await db
+        .insert(magazines)
+        .values({ ...d, id, slug, downloadCount: 0, updatedAt: new Date() })
+        .returning();
+      if (created.status === 'PUBLISHED') {
+        await createNotificationRecord({
+          userUid: null,
+          title: `Nouvelle parution : ${created.title} (${created.issueNumber})`,
+          body: created.description.slice(0, 220),
+          category: 'REVUE',
+          linkPath: '/revues',
+        });
+      }
+      await writeAuditLog({ actor, actorUid, role, action: 'CREATE', resourceType: resource, target: `${created.title} (${created.issueNumber})`, details: `Pro: ${created.isPremium}` });
+      return res.status(201).json({ item: created });
+    }
+
+    if (resource === 'notifications') {
+      const schema = z.object({
+        title: z.string().min(3).max(200),
+        body: z.string().min(5).max(1500),
+        category: z.enum(['ACTUALITE', 'ANALYSE', 'REVUE', 'ABONNEMENT', 'SYSTEME']).default('SYSTEME'),
+        linkPath: z.string().max(300).optional().nullable(),
+        userUid: z.string().optional().nullable(),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'Notification invalide.' });
+      const d = parsed.data;
+      const safeLink = d.linkPath && d.linkPath.startsWith('/') ? d.linkPath : null;
+      const created = await createNotificationRecord({
+        userUid: d.userUid || null,
+        title: d.title,
+        body: d.body,
+        category: d.category,
+        linkPath: safeLink,
+      });
+      await writeAuditLog({ actor, actorUid, role, action: 'BROADCAST_NOTIFICATION', resourceType: resource, target: d.title, details: d.userUid ? `Ciblée (${d.userUid})` : 'Diffusion générale' });
+      return res.status(201).json({ item: created });
+    }
+
     return res.status(400).json({ error: `La création directe n’est pas activée pour ${resource}.` });
   } catch (error: any) {
     console.error(`[Admin Create Error] ${resource}:`, error);
@@ -792,6 +964,7 @@ router.patch('/resources/:resource/:id', async (req: AuthRequest, res) => {
           ...(Array.isArray(body.keywords) ? { keywords: body.keywords } : {}),
           ...(Array.isArray(body.relatedSlugs) ? { relatedSlugs: body.relatedSlugs } : {}),
           ...(Array.isArray(body.versions) ? { versions: body.versions } : {}),
+          ...(body.isPremium !== undefined ? { isPremium: Boolean(body.isPremium) } : {}),
           updatedAt: new Date(),
         })
         .where(eq(legalDocuments.id, id))
@@ -955,11 +1128,118 @@ router.patch('/resources/:resource/:id', async (req: AuthRequest, res) => {
           ...(body.disclaimer !== undefined ? { disclaimer: String(body.disclaimer) } : {}),
           ...(Array.isArray(body.sections) ? { sections: body.sections } : {}),
           ...(Array.isArray(body.relatedLinks) ? { relatedLinks: body.relatedLinks } : {}),
+          ...(body.isPremium !== undefined ? { isPremium: Boolean(body.isPremium) } : {}),
         })
         .where(eq(practicalResources.id, id))
         .returning();
       if (!updated) return res.status(404).json({ error: 'Ressource pratique introuvable.' });
       await writeAuditLog({ actor, actorUid, role, action: 'UPDATE', resourceType: resource, target: updated.title, details: 'Ressource mise à jour.' });
+      return res.json({ item: updated });
+    }
+
+    if (resource === 'categories') {
+      const [updated] = await db
+        .update(categories)
+        .set({
+          ...(body.name !== undefined ? { name: String(body.name) } : {}),
+          ...(body.colorCode !== undefined ? { colorCode: String(body.colorCode) } : {}),
+        })
+        .where(eq(categories.id, id))
+        .returning();
+      if (!updated) return res.status(404).json({ error: 'Catégorie introuvable.' });
+      await writeAuditLog({ actor, actorUid, role, action: 'UPDATE', resourceType: resource, target: updated.name, details: updated.colorCode });
+      return res.json({ item: updated });
+    }
+
+    if (resource === 'experts') {
+      const [updated] = await db
+        .update(experts)
+        .set({
+          ...(body.fullName !== undefined ? { fullName: String(body.fullName) } : {}),
+          ...(body.profession !== undefined ? { profession: String(body.profession) } : {}),
+          ...(body.speciality !== undefined ? { speciality: String(body.speciality) } : {}),
+          ...(body.bio !== undefined ? { bio: String(body.bio) } : {}),
+          ...(body.email !== undefined ? { email: body.email ? String(body.email) : null } : {}),
+          ...(body.phone !== undefined ? { phone: body.phone ? String(body.phone) : null } : {}),
+          ...(body.organization !== undefined ? { organization: body.organization ? String(body.organization) : null } : {}),
+          ...(body.availability !== undefined ? { availability: body.availability ? String(body.availability) : null } : {}),
+          ...(body.isActive !== undefined ? { isActive: Boolean(body.isActive) } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(experts.id, id))
+        .returning();
+      if (!updated) return res.status(404).json({ error: 'Expert introuvable.' });
+      await writeAuditLog({ actor, actorUid, role, action: 'UPDATE', resourceType: resource, target: updated.fullName, details: `Actif: ${updated.isActive}` });
+      return res.json({ item: updated });
+    }
+
+    if (resource === 'analyses') {
+      const [updated] = await db
+        .update(analyses)
+        .set({
+          ...(body.title !== undefined ? { title: String(body.title) } : {}),
+          ...(body.excerpt !== undefined ? { excerpt: String(body.excerpt) } : {}),
+          ...(body.content !== undefined ? { content: String(body.content) } : {}),
+          ...(body.categoryId !== undefined ? { categoryId: String(body.categoryId) } : {}),
+          ...(body.expertId !== undefined ? { expertId: String(body.expertId) } : {}),
+          ...(body.readingTimeMinutes !== undefined ? { readingTimeMinutes: Number(body.readingTimeMinutes) } : {}),
+          ...(body.isPremium !== undefined ? { isPremium: Boolean(body.isPremium) } : {}),
+          ...(body.status !== undefined ? { status: String(body.status) } : {}),
+          ...(body.publishedAt !== undefined ? { publishedAt: String(body.publishedAt) } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(analyses.id, id))
+        .returning();
+      if (!updated) return res.status(404).json({ error: 'Analyse introuvable.' });
+      await writeAuditLog({ actor, actorUid, role, action: 'UPDATE', resourceType: resource, target: updated.title, details: `Statut: ${updated.status} · Pro: ${updated.isPremium}` });
+      return res.json({ item: updated });
+    }
+
+    if (resource === 'magazines') {
+      const [updated] = await db
+        .update(magazines)
+        .set({
+          ...(body.title !== undefined ? { title: String(body.title) } : {}),
+          ...(body.description !== undefined ? { description: String(body.description) } : {}),
+          ...(body.issueNumber !== undefined ? { issueNumber: String(body.issueNumber) } : {}),
+          ...(body.publishedDate !== undefined ? { publishedDate: String(body.publishedDate) } : {}),
+          ...(body.pdfUrl !== undefined ? { pdfUrl: sanitizeHttpUrl(body.pdfUrl) || null } : {}),
+          ...(body.isPremium !== undefined ? { isPremium: Boolean(body.isPremium) } : {}),
+          ...(body.status !== undefined ? { status: String(body.status) } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(magazines.id, id))
+        .returning();
+      if (!updated) return res.status(404).json({ error: 'Revue introuvable.' });
+      await writeAuditLog({ actor, actorUid, role, action: 'UPDATE', resourceType: resource, target: updated.title, details: `Statut: ${updated.status} · Pro: ${updated.isPremium}` });
+      return res.json({ item: updated });
+    }
+
+    if (resource === 'appointments') {
+      const schema = z.object({
+        status: z.enum(['EN_ATTENTE', 'CONFIRME', 'TERMINE', 'ANNULE']),
+        notes: z.string().max(2000).optional().nullable(),
+      });
+      const parsed = schema.safeParse(body);
+      if (!parsed.success) return res.status(400).json({ error: 'Statut de rendez-vous invalide.' });
+      const [updated] = await db
+        .update(appointments)
+        .set({
+          status: parsed.data.status,
+          ...(parsed.data.notes !== undefined ? { notes: parsed.data.notes } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(appointments.id, id))
+        .returning();
+      if (!updated) return res.status(404).json({ error: 'Rendez-vous introuvable.' });
+      await createNotificationRecord({
+        userUid: updated.userUid,
+        title: `Mise à jour de votre rendez-vous (${updated.status})`,
+        body: `Votre demande « ${updated.subject} » prévue le ${updated.preferredDate} est passée au statut ${updated.status}.`,
+        category: 'SYSTEME',
+        linkPath: '/experts',
+      });
+      await writeAuditLog({ actor, actorUid, role, action: 'UPDATE_APPOINTMENT', resourceType: resource, target: updated.subject, details: `Statut → ${updated.status}` });
       return res.json({ item: updated });
     }
 
@@ -1314,6 +1594,49 @@ router.post('/workflow/transition', async (req: AuthRequest, res) => {
     return res.json({ item: updated });
   } catch (error: any) {
     return res.status(500).json({ error: error.message || 'Échec de la transition éditoriale.' });
+  }
+});
+
+// POST /api/v1/admin/users/:uid/subscription (SUPER_ADMIN only — grant or revoke Socialeg Pro)
+router.post('/users/:uid/subscription', requireSuperAdmin, async (req: AuthRequest, res) => {
+  const schema = z.object({
+    action: z.enum(['grant', 'revoke']),
+    planCode: z.enum(['PRO_MONTHLY', 'PRO_ANNUAL', 'ENTERPRISE_ANNUAL']).default('PRO_ANNUAL'),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Paramètres d’abonnement invalides.' });
+
+  try {
+    const targetUid = req.params.uid;
+    const [targetUser] = await db.select().from(users).where(eq(users.uid, targetUid)).limit(1);
+    if (!targetUser) return res.status(404).json({ error: 'Utilisateur introuvable.' });
+
+    if (parsed.data.action === 'grant') {
+      const plan = getPlanDefinition(parsed.data.planCode as SubscriptionPlanCode)!;
+      const sub = await activateUserSubscription({
+        userUid: targetUid,
+        planCode: plan.code,
+        provider: 'ADMIN_GRANT',
+        transactionId: `ADM-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+        amount: 0,
+        currency: 'XOF',
+        paymentMethod: 'ATTRIBUTION_ADMIN',
+        actorName: req.dbUser!.name,
+        actorRole: req.dbUser!.role,
+      });
+      return res.json({ ok: true, subscription: sub });
+    }
+
+    await revokeUserSubscription({
+      userUid: targetUid,
+      actorName: req.dbUser!.name,
+      actorUid: req.dbUser!.uid,
+      actorRole: req.dbUser!.role,
+      reason: `Révocation manuelle par ${req.dbUser!.name}`,
+    });
+    return res.json({ ok: true });
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message || 'Impossible de modifier l’abonnement.' });
   }
 });
 

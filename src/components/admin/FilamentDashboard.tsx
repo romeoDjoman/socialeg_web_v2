@@ -3,16 +3,20 @@ import {
   AlertTriangle,
   ArrowRight,
   BookOpen,
+  Calendar,
   CheckCircle2,
+  Crown,
   DatabaseBackup,
   FileText,
   History,
   Mail,
+  Receipt,
   Scale,
   ShieldCheck,
   Users,
 } from 'lucide-react';
 import type { AdminResourceKey } from '../../lib/adminEngine';
+import { FEATURES } from '../../config/features';
 import { WORKFLOW_LABELS } from '../LegalBadges';
 import { formatFrenchDate } from '../../lib/versionDiff';
 import type { EditorialWorkflowStatus, UserRole } from '../../types/legal';
@@ -97,6 +101,8 @@ export function FilamentDashboard({
     (c.international_instruments || 0) +
     (c.topic_dossiers || 0) +
     (c.news_articles || 0) +
+    (c.analyses || 0) +
+    (c.magazines || 0) +
     (c.practical_resources || 0) +
     (c.glossary_entries || 0);
 
@@ -116,40 +122,52 @@ export function FilamentDashboard({
       accent: 'text-primary bg-primary-subtle',
     },
     {
-      label: 'En attente de publication',
-      value: pendingWorkflowCount,
-      sub: `${overview.workflowBreakdown.PUBLIE || 0} textes publiés au public`,
-      icon: FileText,
-      target: 'legal_documents' as AdminResourceKey,
-      accent: 'text-status-warning bg-status-warning-subtle',
-    },
-    {
-      label: 'Signalements & Contacts ouverts',
-      value: (c.open_error_reports || 0) + (c.new_contact_messages || 0),
-      sub: `${c.open_error_reports || 0} signalement(s) · ${c.new_contact_messages || 0} message(s)`,
-      icon: AlertTriangle,
-      target: 'error_reports' as AdminResourceKey,
-      accent: 'text-status-danger bg-status-danger/10',
-    },
-    {
-      label: 'Utilisateurs & Veille active',
-      value: c.users || 0,
-      sub: `${c.user_alerts || 0} alertes · ${c.user_bookmarks || 0} favoris`,
-      icon: Users,
-      target: 'users' as AdminResourceKey,
+      label: 'Abonnements Pro actifs',
+      value: c.active_subscriptions || 0,
+      sub: `${(c.total_revenue_xof || 0).toLocaleString('fr-FR')} FCFA encaissés · ${c.payments || 0} paiement(s)`,
+      icon: Crown,
+      target: 'subscriptions' as AdminResourceKey,
       accent: 'text-status-success bg-status-success-subtle',
+    },
+    {
+      label: FEATURES.EXPERTS_ENABLED ? 'Doctrine, Revues & Experts' : 'Doctrine & Revues PDF',
+      value: (c.analyses || 0) + (c.magazines || 0),
+      sub: FEATURES.EXPERTS_ENABLED
+        ? `${c.analyses || 0} analyses · ${c.magazines || 0} revues · ${c.experts || 0} experts`
+        : `${c.analyses || 0} analyses · ${c.magazines || 0} revues PDF`,
+      icon: Receipt,
+      target: 'analyses' as AdminResourceKey,
+      accent: 'text-primary bg-primary-subtle',
+    },
+    {
+      label: FEATURES.EXPERTS_ENABLED ? 'RDV & Modération ouverts' : 'Modération & Signalements',
+      value:
+        (FEATURES.EXPERTS_ENABLED ? c.pending_appointments || 0 : 0) +
+        (c.open_error_reports || 0) +
+        (c.new_contact_messages || 0),
+      sub: FEATURES.EXPERTS_ENABLED
+        ? `${c.pending_appointments || 0} RDV · ${c.open_error_reports || 0} signalement(s) · ${c.new_contact_messages || 0} msg`
+        : `${c.open_error_reports || 0} signalement(s) · ${c.new_contact_messages || 0} message(s)`,
+      icon: FEATURES.EXPERTS_ENABLED ? Calendar : AlertTriangle,
+      target: (FEATURES.EXPERTS_ENABLED ? 'appointments' : 'error_reports') as AdminResourceKey,
+      accent: 'text-status-warning bg-status-warning-subtle',
     },
   ];
 
   const corpusBars: Array<{ key: AdminResourceKey; label: string; count: number }> = [
     { key: 'code_articles', label: 'Articles de codes', count: c.code_articles || 0 },
-    { key: 'glossary_entries', label: 'Glossaire juridique A–Z', count: c.glossary_entries || 0 },
+    { key: 'practical_resources', label: 'Modèles & Fiches pratiques', count: c.practical_resources || 0 },
     { key: 'legal_documents', label: 'Lois, ordonnances, décrets & arrêtés', count: c.legal_documents || 0 },
+    { key: 'glossary_entries', label: 'Glossaire juridique A–Z', count: c.glossary_entries || 0 },
     { key: 'topic_dossiers', label: 'Dossiers thématiques', count: c.topic_dossiers || 0 },
+    { key: 'analyses', label: 'Analyses & Doctrine', count: c.analyses || 0 },
+    { key: 'news_articles', label: 'Actualités juridiques', count: c.news_articles || 0 },
+    { key: 'magazines', label: 'Revues & Magazines PDF', count: c.magazines || 0 },
+    ...(FEATURES.EXPERTS_ENABLED
+      ? [{ key: 'experts' as AdminResourceKey, label: 'Annuaire d’experts', count: c.experts || 0 }]
+      : []),
     { key: 'official_sources', label: 'Sources officielles', count: c.official_sources || 0 },
     { key: 'international_instruments', label: 'Normes internationales (OIT)', count: c.international_instruments || 0 },
-    { key: 'news_articles', label: 'Actualités juridiques', count: c.news_articles || 0 },
-    { key: 'practical_resources', label: 'Ressources pratiques', count: c.practical_resources || 0 },
     { key: 'court_decisions', label: 'Jurisprudence sociale', count: c.court_decisions || 0 },
     { key: 'collective_agreements', label: 'Conventions collectives', count: c.collective_agreements || 0 },
     { key: 'legal_codes', label: 'Codes officiels', count: c.legal_codes || 0 },

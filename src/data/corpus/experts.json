@@ -1,0 +1,58 @@
+[
+  {
+    "id": "exp-1",
+    "slug": "equipe-socialeg",
+    "fullName": "Équipe Socialeg",
+    "profession": "Expert Juridique",
+    "speciality": "Droit du travail & Prévoyance sociale",
+    "bio": "Comité d'experts en droit social ivoirien chargé de la veille réglementaire, de l'analyse doctrinale et de l'accompagnement méthodologique.",
+    "avatarUrl": null,
+    "email": "experts@socialeg.ci",
+    "phone": "+225 07 00 00 00 00",
+    "organization": "Socialeg Côte d'Ivoire",
+    "availability": "Lundi – Vendredi · 08h30 – 17h30 GMT",
+    "isActive": true
+  },
+  {
+    "id": "exp-2",
+    "slug": "me-kouassi-jean-marc-avocat-droit-social",
+    "fullName": "Me Jean-Marc Kouassi",
+    "profession": "Avocat au Barreau de Côte d’Ivoire",
+    "speciality": "Contentieux prud’homal & Licenciements",
+    "bio": "Spécialiste du contentieux individuel et collectif devant les Tribunaux du travail d’Abidjan et la Cour de cassation, accompagnement des plans sociaux et négociations syndicales.",
+    "avatarUrl": null,
+    "email": "contentieux@socialeg.ci",
+    "phone": "+225 07 08 42 10 15",
+    "organization": "Cabinet Kouassi & Associés — Abidjan Plateau",
+    "availability": "Sur rendez-vous (Présentiel Abidjan / Visioconférence)",
+    "isActive": true
+  },
+  {
+    "id": "exp-3",
+    "slug": "fatou-diallo-coulibaly-audit-cnps-paie",
+    "fullName": "Fatou Diallo-Coulibaly",
+    "profession": "Consultante Senior Paie & Protection sociale",
+    "speciality": "Audit CNPS, CMU & Conformité sociale",
+    "bio": "Ancienne responsable conformité sociale et paie, spécialisée dans les contrôles IPS-CNPS, la gestion des accidents du travail, les déclarations DISA et le régime RSTI.",
+    "avatarUrl": null,
+    "email": "cnps@socialeg.ci",
+    "phone": "+225 05 04 19 88 20",
+    "organization": "Cabinet Social Conseil CI — Cocody",
+    "availability": "Mardi – Vendredi · Consultations en ligne",
+    "isActive": true
+  },
+  {
+    "id": "exp-4",
+    "slug": "olivier-ngoran-relations-collectives-rh",
+    "fullName": "Olivier N’Goran",
+    "profession": "Juriste Social & Médiateur RH",
+    "speciality": "Conventions collectives & Délégués du personnel",
+    "bio": "Accompagnement des directions RH et PME ivoiriennes : rédaction de règlements intérieurs, élections des délégués du personnel, CSST et accords d’établissement.",
+    "avatarUrl": null,
+    "email": "rh@socialeg.ci",
+    "phone": "+225 01 41 22 65 90",
+    "organization": "Pôle Relations Collectives Socialeg",
+    "availability": "Lundi – Jeudi · 09h00 – 17h00 GMT",
+    "isActive": true
+  }
+]

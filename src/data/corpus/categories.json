@@ -1,0 +1,26 @@
+[
+  {
+    "id": "cat-1",
+    "name": "Fiche d'Expert",
+    "slug": "fiche-dexpert",
+    "colorCode": "#2563eb"
+  },
+  {
+    "id": "cat-2",
+    "name": "Doctrine",
+    "slug": "doctrine",
+    "colorCode": "#2A4DD0"
+  },
+  {
+    "id": "cat-3",
+    "name": "Jurisprudence",
+    "slug": "jurisprudence",
+    "colorCode": "#2A4DD0"
+  },
+  {
+    "id": "cat-4",
+    "name": "Conseils",
+    "slug": "conseils",
+    "colorCode": "#2A4DD0"
+  }
+]

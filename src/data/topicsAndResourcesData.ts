@@ -1,4 +1,5 @@
 import type { NewsArticle, PracticalResource, TopicDossier } from '../types/legal';
+import practicalResourcesJson from './corpus/practicalResources.json' with { type: 'json' };
 
 export const TOPIC_DOSSIERS: TopicDossier[] = [
   {
@@ -254,8 +255,8 @@ export const TOPIC_DOSSIERS: TopicDossier[] = [
     referenceTexts: [
       { label: 'Code de prévoyance sociale, Art. 5 (Affiliation)', path: '/codes/code-de-prevoyance-sociale/articles/cps-art-5' },
       { label: 'Code de prévoyance sociale, Art. 23 (Cotisations)', path: '/codes/code-de-prevoyance-sociale/articles/cps-art-23' },
-      { label: 'Ordonnance n° 2012-03 (Réforme retraite)', path: '/textes/ordonnance-2012-03-prevoyance-sociale' },
-      { label: 'Décret n° 2019-637 (RSTI)', path: '/textes/decret-2019-637-rsti' },
+      { label: 'Code de prévoyance sociale (Texte intégral)', path: '/codes/code-de-prevoyance-sociale' },
+      { label: 'Fiche pratique : pension de retraite CNPS', path: '/ressources/pension-retraite' },
     ],
     relevantJurisprudence: [],
     faq: [
@@ -315,7 +316,7 @@ export const TOPIC_DOSSIERS: TopicDossier[] = [
     referenceTexts: [
       { label: 'Code du travail, Art. 31.1 (Égalité salariale)', path: '/codes/code-du-travail/articles/ct-art-31-1' },
       { label: 'Code du travail, Art. 31.8 (SMIG)', path: '/codes/code-du-travail/articles/ct-art-31-8' },
-      { label: 'Décret n° 2022-988 (SMIG 75 000 FCFA)', path: '/textes/decret-2022-988-smig' },
+      { label: 'Décret n° 2013-791 (SMIG)', path: '/textes/decret-n-2013-791-smig' },
     ],
     relevantJurisprudence: [],
     faq: [
@@ -437,7 +438,7 @@ export const TOPIC_DOSSIERS: TopicDossier[] = [
     referenceTexts: [
       { label: 'Code de prévoyance sociale, Art. 147 (Retraite)', path: '/codes/code-de-prevoyance-sociale/articles/cps-art-147' },
       { label: 'Code de prévoyance sociale, Art. 155 (Réversion)', path: '/codes/code-de-prevoyance-sociale/articles/cps-art-155' },
-      { label: 'Ordonnance n° 2012-03 (Réforme 2012)', path: '/textes/ordonnance-2012-03-prevoyance-sociale' },
+      { label: 'Code de prévoyance sociale (Texte intégral)', path: '/codes/code-de-prevoyance-sociale' },
     ],
     relevantJurisprudence: [],
     faq: [
@@ -590,7 +591,7 @@ export const NEWS_ARTICLES: NewsArticle[] = [
       'Les entreprises doivent vérifier la conformité de leurs grilles internes et des avenants catégoriels de branche, ainsi que le paramétrage de leurs bulletins de paie et déclarations mensuelles e-CNPS.',
     ],
     relatedLinks: [
-      { label: 'Décret n° 2022-988 (Fiche du texte)', path: '/textes/decret-2022-988-smig' },
+      { label: 'Décret n° 2013-791 relatif au SMIG', path: '/textes/decret-n-2013-791-smig' },
       { label: 'Code du travail, Art. 31.8', path: '/codes/code-du-travail/articles/ct-art-31-8' },
       { label: 'Dossier : Salaire minimum (SMIG)', path: '/thematiques/salaire-minimum-smig' },
     ],
@@ -612,7 +613,7 @@ export const NEWS_ARTICLES: NewsArticle[] = [
       'Les salariés assurés à jour de leurs cotisations bénéficient d’une prise en charge de 70 % sur les actes et médicaments inscrits au panier de soins CMU au sein des structures conventionnées.',
     ],
     relatedLinks: [
-      { label: 'Loi n° 2014-131 instituant la CMU', path: '/textes/loi-2014-131-cmu' },
+      { label: 'Code de prévoyance sociale (Texte intégral)', path: '/codes/code-de-prevoyance-sociale' },
       { label: 'Sources officielles IPS-CNAM', path: '/sources' },
     ],
   },
@@ -635,7 +636,7 @@ export const NEWS_ARTICLES: NewsArticle[] = [
     relatedLinks: [
       { label: 'Code de prévoyance sociale, Art. 23', path: '/codes/code-de-prevoyance-sociale/articles/cps-art-23' },
       { label: 'Code du travail, Art. 18.18', path: '/codes/code-du-travail/articles/ct-art-18-18' },
-      { label: 'Calendrier des obligations sociales', path: '/ressources/calendrier-obligations-sociales-employeur' },
+      { label: 'Affiliation CNPS et obligations de l’employeur', path: '/ressources/obligation-affiliation-cnps-sanctions' },
     ],
   },
   {
@@ -654,7 +655,7 @@ export const NEWS_ARTICLES: NewsArticle[] = [
       'La cotisation globale de 12 % calculée sur le revenu catégoriel choisi ouvre droit à une pension de retraite ainsi qu’à des indemnités journalières en cas d’arrêt de travail pour maladie, accident ou maternité.',
     ],
     relatedLinks: [
-      { label: 'Décret n° 2019-637 (Fiche du texte)', path: '/textes/decret-2019-637-rsti' },
+      { label: 'Fiche pratique : pension de retraite CNPS', path: '/ressources/pension-retraite' },
       { label: 'Dossier : Cotisations CNPS & RSTI', path: '/thematiques/cotisations-sociales-cnps' },
     ],
   },
@@ -679,176 +680,322 @@ export const NEWS_ARTICLES: NewsArticle[] = [
   },
 ];
 
-export const PRACTICAL_RESOURCES: PracticalResource[] = [
+export const DOCUMENT_MODELS: PracticalResource[] = [
   {
-    id: 'res-calendrier-employeur',
-    slug: 'calendrier-obligations-sociales-employeur',
-    title: 'Calendrier annuel des obligations sociales de l’employeur en Côte d’Ivoire',
-    kind: 'CALENDRIER_OBLIGATIONS',
-    audience: 'EMPLOYEURS',
-    updatedAt: '2026-10-18',
-    summary: 'Synthèse chronologique des déclarations CNPS, CMU, DISA, congés payés et représentation du personnel pour les entreprises implantées en Côte d’Ivoire.',
-    disclaimer: 'Repère documentaire indicatif établi à partir des textes en vigueur. Vérifier toute circulaire annuelle de l’IPS-CNPS ou du MEPS.',
-    sections: [
-      {
-        heading: 'Obligations mensuelles (entreprises de 20 salariés et plus)',
-        items: [
-          'Paiement des salaires et délivrance des bulletins de paie (au plus tard 8 jours après la fin du mois).',
-          'Déclaration et versement des cotisations CNPS (Prestations familiales, AT/MP, Retraite) au plus tard le 15 du mois suivant.',
-          'Reversement des cotisations mensuelles CMU auprès de l’IPS-CNAM.',
-        ],
-      },
-      {
-        heading: 'Obligations trimestrielles (entreprises de moins de 20 salariés)',
-        items: [
-          'Déclaration et versement trimestriel des cotisations CNPS au plus tard le 15 du mois suivant la fin du trimestre civil (15 avril, 15 juillet, 15 octobre, 15 janvier).',
-        ],
-      },
-      {
-        heading: 'Obligations annuelles et événementielles',
-        items: [
-          'Dépôt de la Déclaration Individuelle des Salaires Annuels (DISA) auprès de l’IPS-CNPS avant le 31 mars.',
-          'Déclaration d’embauche CNPS dès la prise de service de tout nouveau salarié.',
-          'Déclaration d’accident du travail sous 48 heures (Art. 72 CPS).',
-          'Élection des délégués du personnel tous les 2 ans au-delà de 10 salariés (Art. 61.1 Code du travail).',
-        ],
-      },
-    ],
-    relatedLinks: [
-      { label: 'Dossier : Cotisations sociales CNPS', path: '/thematiques/cotisations-sociales-cnps' },
-      { label: 'Code de prévoyance sociale, Art. 23', path: '/codes/code-de-prevoyance-sociale/articles/cps-art-23' },
-    ],
-  },
-  {
-    id: 'res-guide-embauche',
-    slug: 'guide-pratique-embauche-salarie-cote-divoire',
-    title: 'Guide pratique : étapes juridiques de l’embauche d’un salarié',
-    kind: 'GUIDE_PRATIQUE',
-    audience: 'EMPLOYEURS',
-    updatedAt: '2026-10-18',
-    summary: 'Liste de contrôle documentaire pour recruter en conformité avec le Code du travail ivoirien et le Code de prévoyance sociale.',
-    disclaimer: 'Guide d’information juridique générale ne se substituant pas à un conseil juridique individualisé.',
-    sections: [
-      {
-        heading: '1. Avant l’entrée en fonction',
-        items: [
-          'Déterminer la nature du contrat adapté (CDI de droit commun ou CDD écrit dans les limites légales).',
-          'Vérifier la catégorie professionnelle et le salaire minimum applicable (SMIG 75 000 FCFA ou grille conventionnelle supérieure).',
-          'Organiser la visite médicale d’embauche.',
-        ],
-      },
-      {
-        heading: '2. Rédaction du contrat et formalités obligatoires',
-        items: [
-          'Stipuler expressément par écrit la période d’essai (Art. 14.5 Code du travail et Art. 14 CCI).',
-          'Immatriculer le travailleur à l’IPS-CNPS et vérifier son enrôlement CMU.',
-          'Inscrire le travailleur au registre d’employeur tenu à disposition de l’Inspection du travail.',
-        ],
-      },
-    ],
-    relatedLinks: [
-      { label: 'Dossier : Contrat de travail (CDD/CDI)', path: '/thematiques/contrat-de-travail-cdd-cdi' },
-      { label: 'Code du travail, Art. 14.1', path: '/codes/code-du-travail/articles/ct-art-14-1' },
-    ],
-  },
-  {
-    id: 'res-guide-licenciement-salarie',
-    slug: 'guide-salarie-verifier-droits-licenciement',
-    title: 'Fiche pratique salarié : vérifier ses droits et recours en cas de licenciement',
-    kind: 'FICHE_JURIDIQUE',
-    audience: 'SALARIES',
-    updatedAt: '2026-10-18',
-    summary: 'Points de contrôle essentiels pour un salarié confronté à une rupture de contrat : notification écrite, préavis, indemnités, certificat de travail, relevé CNPS et saisine de l’Inspection du travail.',
-    disclaimer: 'Information juridique générale à visée pédagogique. En cas de litige, rapprochez-vous de l’Inspection du travail ou d’un avocat inscrit au Barreau de Côte d’Ivoire.',
-    sections: [
-      {
-        heading: '1. Vérifications immédiates à la réception de la lettre',
-        items: [
-          'Exiger une notification écrite indiquant clairement le motif du licenciement (Art. 18.4).',
-          'Vérifier la durée du préavis due selon votre catégorie et votre ancienneté (Art. 34 CCI).',
-          'S’assurer de votre droit aux heures de recherche d’emploi payées pendant le préavis (2 jours/semaine ou 3 h/jour).',
-        ],
-      },
-      {
-        heading: '2. Sommes et documents obligatoires à la sortie',
-        items: [
-          'Salaire des jours travaillés, indemnité compensatrice de congés payés non pris, indemnité de licenciement (si ≥ 1 an d’ancienneté hors faute lourde).',
-          'Certificat de travail conforme sans mention défavorable (Art. 18.18).',
-          'Relevé nominatif de salaire CNPS (Art. 18.18 al. 2).',
-        ],
-      },
-      {
-        heading: '3. Voies de recours en cas de contestation',
-        items: [
-          'Saisine de l’Inspecteur du travail du ressort pour tentative de règlement amiable préalable (Art. 81.2).',
-          'En cas de non-conciliation, saisine gratuite du Tribunal du travail compétent.',
-        ],
-      },
-    ],
-    relatedLinks: [
-      { label: 'Code du travail, Art. 18.3 (Motif légitime)', path: '/codes/code-du-travail/articles/ct-art-18-3' },
-      { label: 'Code du travail, Art. 81.2 (Conciliation et Tribunal)', path: '/codes/code-du-travail/articles/ct-art-81-2' },
-    ],
-  },
-  {
-    id: 'res-repertoire-institutions',
-    slug: 'repertoire-institutions-sociales-cote-divoire',
-    title: 'Répertoire des institutions du droit social en République de Côte d’Ivoire',
-    kind: 'REPERTOIRE_INSTITUTIONNEL',
-    audience: 'TOUS',
-    updatedAt: '2026-10-18',
-    summary: 'Présentation des principales autorités administratives, organismes de prévoyance et juridictions sociales compétents en Côte d’Ivoire.',
-    disclaimer: 'Socialeg est une plateforme indépendante sans affiliation officielle avec les institutions répertoriées ci-dessous.',
-    sections: [
-      {
-        heading: 'Administration du travail',
-        items: [
-          'Ministère de l’Emploi et de la Protection sociale (MEPS) — Abidjan Plateau.',
-          'Direction Générale du Travail et Inspections du travail et des lois sociales (directions régionales et départementales).',
-        ],
-      },
-      {
-        heading: 'Institutions de prévoyance sociale et santé',
-        items: [
-          'IPS-CNPS (Caisse Nationale de Prévoyance Sociale) — Affiliation, cotisations, prestations familiales, AT/MP, retraite et RSTI (cnps.ci).',
-          'IPS-CNAM (Caisse Nationale d’Assurance Maladie) — Couverture Maladie Universelle (ipscnam.ci).',
-        ],
-      },
-      {
-        heading: 'Juridictions compétentes',
-        items: [
-          'Tribunaux du travail (Abidjan-Plateau, Yopougon, Bouaké, Daloa, Korhogo, San-Pédro et sections détachées).',
-          'Chambres sociales des Cours d’appel et Chambre sociale de la Cour de cassation de Côte d’Ivoire.',
-        ],
-      },
-    ],
-    relatedLinks: [
-      { label: 'Inventaire des sources officielles', path: '/sources' },
-    ],
-  },
-  {
-    id: 'res-modele-certificat-travail',
-    slug: 'modele-indicatif-certificat-de-travail',
-    title: 'Modèle indicatif : mentions obligatoires du certificat de travail (Art. 18.18)',
+    id: 'mod-certificat-travail',
+    slug: 'modele-certificat-de-travail-ci',
+    title: 'Modèle de certificat de travail (Art. 18.18 Code du travail)',
     kind: 'MODELE_DOCUMENT',
     audience: 'EMPLOYEURS',
-    updatedAt: '2026-10-18',
-    summary: 'Structure conforme aux prescriptions strictes de l’article 18.18 du Code du travail ivoirien.',
-    disclaimer: 'Modèle documentaire indicatif à adapter à chaque situation réelle. Ne doit jamais comporter le motif de la rupture ni aucune appréciation défavorable.',
+    updatedAt: '2026-11-15',
+    isPremium: false,
+    summary:
+      'Modèle conforme à l’article 18.18 de la Loi n° 2015-532 portant Code du travail, obligatoirement remis au salarié à l’expiration du contrat quel que soit le motif de rupture.',
+    disclaimer:
+      'Modèle indicatif établi sur la base de l’article 18.18 du Code du travail ivoirien. Aucune mention défavorable au travailleur ne peut y figurer, sous peine de dommages-intérêts.',
     sections: [
       {
-        heading: 'Mentions obligatoires exclusives',
+        heading: 'En-tête et identification de l’employeur',
         items: [
-          'Identification de l’employeur (raison sociale, adresse, n° employeur CNPS).',
-          'Identification du salarié (nom, prénoms, n° immatriculation CNPS).',
-          'Date exacte d’entrée dans l’entreprise et date exacte de sortie.',
-          'Nature et dates successives des emplois occupés et catégorie professionnelle.',
-          'Mention : « Libre de tout engagement », date, lieu, signature et cachet de l’employeur.',
+          '[RAISON SOCIALE DE L’ENTREPRISE] — [Forme juridique, capital social]',
+          'Siège social : [Adresse complète, Commune, Abidjan / Ville, Côte d’Ivoire]',
+          'N° RCCM : [CI-ABJ-…] · N° Compte Contribuable : […] · N° Employeur IPS-CNPS : […]',
+          'Fait à [Ville], le [Date de remise]',
+        ],
+      },
+      {
+        heading: 'Corps du certificat de travail (mentions légales obligatoires)',
+        items: [
+          'Je soussigné(e), [Nom et Prénoms du représentant légal ou DRH], agissant en qualité de [Fonction] au sein de [Raison sociale], certifie que :',
+          'Monsieur / Madame [Nom et Prénoms du salarié], né(e) le [Date] à [Lieu], immatriculé(e) à l’IPS-CNPS sous le numéro [N° CNPS],',
+          'a été employé(e) au sein de notre entreprise du [Date d’entrée] au [Date de sortie effective, fin de préavis incluse], en qualité de [Intitulé exact du poste], classification catégorielle [Catégorie / Échelon selon la CCI 1977 ou accord d’entreprise].',
+          'En cas d’emplois successifs : Du [Date] au [Date] : [Poste 1, Catégorie] ; Du [Date] au [Date] : [Poste 2, Catégorie].',
+          'Le présent certificat est délivré à l’intéressé(e), libre de tout engagement, pour servir et valoir ce que de droit.',
+          'Signature et cachet de l’employeur : [Nom, Fonction, Cachet commercial].',
+        ],
+      },
+      {
+        heading: 'Rappel des pièces à joindre obligatoirement',
+        items: [
+          'Relevé nominatif de salaire délivré par l’IPS-CNPS (Art. 18.18 al. 1er du Code du travail).',
+          'Bulletin de paie final détaillant le solde de tout compte (salaire du dernier mois, indemnité compensatrice de congés payés, préavis et indemnité de licenciement le cas échéant).',
         ],
       },
     ],
     relatedLinks: [
-      { label: 'Code du travail, Art. 18.18', path: '/codes/code-du-travail/articles/ct-art-18-18' },
+      { label: 'Code du travail, Art. 18.18 (Certificat de travail & relevé CNPS)', path: '/codes/code-du-travail/articles/ct-art-18-18' },
+      { label: 'Dossier : Licenciement et rupture du contrat', path: '/thematiques/licenciement-motif-economique' },
     ],
   },
+  {
+    id: 'mod-lettre-demission',
+    slug: 'modele-lettre-de-demission-avec-preavis',
+    title: 'Modèle de lettre de démission avec respect du préavis',
+    kind: 'MODELE_DOCUMENT',
+    audience: 'SALARIES',
+    updatedAt: '2026-11-15',
+    isPremium: false,
+    summary:
+      'Trame de notification écrite de démission d’un contrat à durée indéterminée (CDI) mentionnant le délai de préavis légal et la demande de remise des documents de fin de contrat.',
+    disclaimer:
+      'Modèle indicatif conforme aux articles 18.3 et 18.4 du Code du travail et à l’article 34 de la Convention collective interprofessionnelle de 1977. Remettre contre décharge ou par lettre recommandée avec AR.',
+    sections: [
+      {
+        heading: 'Coordonnées et objet',
+        items: [
+          'De : [Nom et Prénoms du salarié] — [Poste occupé, Matricule, Service]',
+          'À : Monsieur / Madame le Directeur Général / DRH de [Raison sociale de l’entreprise]',
+          'Fait à [Ville], le [Date] — Remis en main propre contre décharge / Lettre recommandée avec AR',
+          'Objet : Notification de démission de mon poste de [Intitulé du poste]',
+        ],
+      },
+      {
+        heading: 'Texte de la lettre',
+        items: [
+          'Monsieur / Madame le Directeur,',
+          'Par la présente, je vous informe de ma décision de démissionner du poste de [Intitulé du poste] que j’occupe au sein de votre entreprise depuis le [Date d’embauche] dans le cadre d’un contrat à durée indéterminée.',
+          'Conformément aux dispositions du Code du travail et de la Convention collective interprofessionnelle (catégorie [Catégorie], ancienneté [X ans]), je respecterai un préavis d’une durée de [Durée : ex. 1 mois / 2 mois / 3 mois], courant à compter de la date de réception de la présente lettre. Mon contrat prendra donc fin le [Date de fin de préavis].',
+          'Je reste à votre disposition pour assurer la passation complète de mes dossiers et vous saurais gré de bien vouloir préparer, pour ma date de départ, mon certificat de travail, mon relevé nominatif CNPS ainsi que mon solde de tout compte.',
+          'Je vous prie d’agréer, Monsieur / Madame le Directeur, l’expression de ma considération distinguée. [Signature du salarié]',
+        ],
+      },
+    ],
+    relatedLinks: [
+      { label: 'Code du travail, Art. 18.4 (Préavis de rupture)', path: '/codes/code-du-travail/articles/ct-art-18-4' },
+      { label: 'Convention collective interprofessionnelle (1977)', path: '/conventions-collectives/cci-1977' },
+    ],
+  },
+  {
+    id: 'mod-contrat-cdi',
+    slug: 'modele-contrat-travail-cdi-ci',
+    title: 'Modèle de contrat de travail à durée indéterminée (CDI)',
+    kind: 'MODELE_DOCUMENT',
+    audience: 'EMPLOYEURS',
+    updatedAt: '2026-11-18',
+    isPremium: true,
+    summary:
+      'Contrat de travail CDI complet adapté au droit social ivoirien : engagement à l’essai (Art. 14.5), classification catégorielle CCI 1977, rémunération, durée du travail, congés et protection sociale CNPS/CMU.',
+    disclaimer:
+      'Modèle professionnel Socialeg Pro. À adapter selon la convention collective de branche applicable à l’entreprise et le poste pourvu.',
+    sections: [
+      {
+        heading: 'Article 1 à 3 — Parties, engagement et période d’essai',
+        items: [
+          'ENTRE : La société [Raison sociale], [Forme juridique], siège social à [Adresse], RCCM [N°], représentée par [Nom, Fonction], ci-après « l’Employeur » ; ET : M./Mme [Nom, Prénoms], né(e) le [Date] à [Lieu], nationalité […], domicilié(e) à [Adresse], CNI/Passeport n° […], ci-après « le Travailleur ».',
+          'Article 1 — Engagement : Le Travailleur est engagé en qualité de [Poste], classé en catégorie [Catégorie CCI 1977], à compter du [Date de prise de service], pour une durée indéterminée.',
+          'Article 2 — Période d’essai : Le présent contrat est soumis à une période d’essai de [1 mois employés / 2 mois maîtrise / 3 mois cadres], renouvelable une seule fois par écrit avant son terme (Art. 14.5 Code du travail & Art. 14 CCI).',
+          'Article 3 — Lieu de travail et mobilité : Le lieu d’exécution habituel est fixé à [Ville / Établissement], avec possibilité de déplacements professionnels sur le territoire national.',
+        ],
+      },
+      {
+        heading: 'Article 4 à 7 — Rémunération, durée du travail, congés et protection sociale',
+        items: [
+          'Article 4 — Rémunération : En contrepartie de son travail, le Travailleur perçoit un salaire mensuel brut de [Montant en FCFA] décomposé comme suit : salaire catégoriel […], sursalaire […], prime de transport [Montant réglementaire].',
+          'Article 5 — Durée du travail : Fixée à 40 heures par semaine (secteur non agricole) réparties selon l’horaire collectif en vigueur dans l’entreprise (Art. 21.2 Code du travail).',
+          'Article 6 — Congés payés : Le Travailleur acquiert 2,2 jours ouvrables de congé par mois de service effectif après 12 mois de présence, majorés selon l’ancienneté (Art. 25.1 Code du travail).',
+          'Article 7 — Prévoyance sociale et CMU : L’Employeur procède à la déclaration et au versement des cotisations IPS-CNPS et IPS-CNAM (CMU) dès la prise de service.',
+        ],
+      },
+      {
+        heading: 'Article 8 à 10 — Confidentialité, rupture et juridiction compétente',
+        items: [
+          'Article 8 — Obligations professionnelles : Le Travailleur s’engage à respecter le règlement intérieur, la confidentialité des données de l’entreprise et la loyauté professionnelle.',
+          'Article 9 — Rupture : Le contrat peut être rompu par chacune des parties dans le respect des formes et délais de préavis prévus par le Code du travail et la Convention collective.',
+          'Article 10 — Droit applicable : Le présent contrat est régi par la Loi n° 2015-532 portant Code du travail de Côte d’Ivoire. Fait en deux exemplaires originaux à [Ville], le [Date]. Signatures précédées de « Lu et approuvé ».',
+        ],
+      },
+    ],
+    relatedLinks: [
+      { label: 'Code du travail, Art. 14.1 (Contrat de travail)', path: '/codes/code-du-travail/articles/ct-art-14-1' },
+      { label: 'Code du travail, Art. 14.5 (Période d’essai)', path: '/codes/code-du-travail/articles/ct-art-14-5' },
+      { label: 'Dossier : Contrat de travail (CDI, CDD, essai)', path: '/thematiques/contrat-de-travail-cdd-cdi' },
+    ],
+  },
+  {
+    id: 'mod-contrat-cdd',
+    slug: 'modele-contrat-travail-cdd-ci',
+    title: 'Modèle de contrat de travail à durée déterminée (CDD à terme précis)',
+    kind: 'MODELE_DOCUMENT',
+    audience: 'EMPLOYEURS',
+    updatedAt: '2026-11-18',
+    isPremium: true,
+    summary:
+      'Contrat CDD obligatoirement écrit (Art. 15.1), intégrant le plafond légal de 2 ans renouvellements compris (Art. 15.4) et la clause relative à l’indemnité de fin de contrat de 3 %.',
+    disclaimer:
+      'En Côte d’Ivoire, tout CDD non constaté par écrit ou excédant 24 mois (terme précis) est automatiquement requalifié en CDI. Vérifiez le quota du tiers (1/3) sur les emplois permanents.',
+    sections: [
+      {
+        heading: 'Mentions impératives de durée et de terme',
+        items: [
+          'Identification complète des parties (Employeur : RCCM, N° CNPS, Représentant ; Salarié : état civil, CNI, N° CNPS).',
+          'Article 1 — Objet et qualification : Engagement en CDD à terme précis en qualité de [Poste], catégorie [Catégorie CCI].',
+          'Article 2 — Durée et échéance : Le contrat prend effet le [Date de début] et s’achève de plein droit le [Date de fin], soit une durée de [Nombre de mois, max 24 mois renouvellements compris] (Art. 15.4 Code du travail).',
+          'Article 3 — Période d’essai : Stipulée par écrit pour une durée de [Durée conforme à l’Art. 14.5 et au Décret n° 96-195].',
+        ],
+      },
+      {
+        heading: 'Rémunération, indemnité de fin de contrat (3 %) et rupture anticipée',
+        items: [
+          'Article 4 — Rémunération : Salaire brut mensuel de [Montant FCFA], égal au minimum à celui d’un salarié en CDI de qualification équivalente.',
+          'Article 5 — Indemnité de fin de contrat : À l’issue normale du contrat, si les relations ne se poursuivent pas en CDI, le salarié perçoit une indemnité de fin de contrat égale à 3 % de la somme des salaires bruts perçus pendant la durée du contrat (Art. 15.8).',
+          'Article 6 — Rupture anticipée : Le CDD ne peut être rompu avant terme que par accord écrit des parties, force majeure ou faute lourde (Art. 15.9).',
+        ],
+      },
+    ],
+    relatedLinks: [
+      { label: 'Code du travail, Art. 15.1 (Forme écrite du CDD)', path: '/codes/code-du-travail/articles/ct-art-15-1' },
+      { label: 'Code du travail, Art. 15.4 (Plafond de 2 ans)', path: '/codes/code-du-travail/articles/ct-art-15-4' },
+    ],
+  },
+  {
+    id: 'mod-demande-explication',
+    slug: 'modele-demande-explication-disciplinaire',
+    title: 'Modèle de demande d’explication écrite (Procédure disciplinaire)',
+    kind: 'MODELE_DOCUMENT',
+    audience: 'EMPLOYEURS',
+    updatedAt: '2026-11-18',
+    isPremium: true,
+    summary:
+      'Formulaire officiel de demande d’explication écrite préalable à toute sanction disciplinaire, garantissant les droits de la défense et la traçabilité du dossier en cas de contentieux.',
+    disclaimer:
+      'Conformément à l’article 17.5 du Code du travail et à la CCI 1977 (Art. 22), aucune sanction disciplinaire ne peut être prononcée sans avoir permis au salarié de fournir des explications écrites ou verbales.',
+    sections: [
+      {
+        heading: 'Identification et exposé précis des faits reprochés',
+        items: [
+          'Entreprise : [Raison sociale] — Direction des Ressources Humaines · Date : [Date]',
+          'Destinataire : M./Mme [Nom et Prénoms], [Poste], [Matricule] — Remis en main propre contre décharge',
+          'Objet : Demande d’explication écrite relative aux faits constatés le [Date des faits]',
+          'Exposé objectif des faits : « Le [Date] à [Heure], il a été constaté les faits suivants : [Description factuelle, datée et vérifiable, sans qualification juridique définitive]. »',
+        ],
+      },
+      {
+        heading: 'Délai de réponse et droits du salarié',
+        items: [
+          '« Conformément aux dispositions légales et conventionnelles en vigueur, nous vous invitons à nous faire parvenir vos explications écrites dans un délai de [48 à 72 heures ouvrables] à compter de la réception de la présente. »',
+          '« Vous avez la faculté de vous faire assister par un délégué du personnel de votre choix lors de la remise ou de l’entretien éventuel. »',
+          'Cadre réservé à la décharge du salarié : Reçu le [Date] à [Heure] — Signature du salarié (ou mention de deux témoins en cas de refus de décharger).',
+        ],
+      },
+    ],
+    relatedLinks: [
+      { label: 'Fiche pratique : les différentes fautes en droit du travail', path: '/fiches-pratiques/differentes-fautes-droit-travail' },
+      { label: 'Code du travail, Art. 17.5 (Pouvoir disciplinaire)', path: '/codes/code-du-travail/articles/ct-art-17-5' },
+    ],
+  },
+  {
+    id: 'mod-lettre-licenciement',
+    slug: 'modele-lettre-licenciement-motif-personnel',
+    title: 'Modèle de lettre de licenciement pour motif personnel légitime',
+    kind: 'MODELE_DOCUMENT',
+    audience: 'EMPLOYEURS',
+    updatedAt: '2026-11-18',
+    isPremium: true,
+    summary:
+      'Notification écrite et motivée de rupture du CDI à l’initiative de l’employeur (Art. 18.3 et 18.15), distinguant faute simple avec préavis et faute lourde privative d’indemnités.',
+    disclaimer:
+      'Si le salarié est délégué du personnel ou délégué syndical, toute rupture sans autorisation préalable de l’Inspecteur du travail est nulle de plein droit (Art. 61.8).',
+    sections: [
+      {
+        heading: 'En-tête, visa de la procédure et motivation circonstanciée',
+        items: [
+          'Lettre recommandée avec AR ou remise en main propre contre décharge — Date : [Date]',
+          'Objet : Notification de licenciement pour [motif personnel / faute grave / faute lourde]',
+          'Rappel de la procédure : « Suite à notre demande d’explication écrite en date du [Date] et à vos réponses recueillies le [Date], nous avons le regret de vous notifier votre licenciement pour les motifs suivants : »',
+          'Énoncé précis et daté des motifs : « [Exposer de manière précise, objective et vérifiable les griefs retenus, leur date et leur impact sur le fonctionnement de l’entreprise]. »',
+        ],
+      },
+      {
+        heading: 'Effets sur le préavis, les indemnités et les documents de sortie',
+        items: [
+          'Option A (Motif légitime sans faute lourde) : « Votre préavis d’une durée de [X mois] débutera à compter de la réception de la présente et s’achèvera le [Date]. Votre indemnité de licenciement et votre solde de tout compte vous seront versés à cette échéance. »',
+          'Option B (Faute lourde caractérisée) : « Compte tenu de la gravité des faits constitutifs d’une faute lourde rendant impossible votre maintien dans l’entreprise, la rupture prend effet immédiatement dès réception de la présente, sans préavis ni indemnité de licenciement (les droits acquis — salaire dû et congés payés — restent intégralement versés). »',
+          'Mise à disposition des documents obligatoires : Certificat de travail, relevé nominatif de salaire IPS-CNPS et bulletin de solde de tout compte.',
+        ],
+      },
+    ],
+    relatedLinks: [
+      { label: 'Jurisprudence : Contrôle du motif légitime de licenciement', path: '/jurisprudence/controle-motif-legitime-licenciement-ci' },
+      { label: 'Décret n° 96-201 (Indemnité de licenciement)', path: '/textes/decret-96-201-indemnite-licenciement' },
+    ],
+  },
+  {
+    id: 'mod-solde-tout-compte',
+    slug: 'modele-recu-solde-de-tout-compte',
+    title: 'Modèle de reçu pour solde de tout compte et décompte final',
+    kind: 'MODELE_DOCUMENT',
+    audience: 'EMPLOYEURS',
+    updatedAt: '2026-11-18',
+    isPremium: true,
+    summary:
+      'Tableau détaillé de liquidation des droits de fin de contrat (salaire proratisé, indemnité compensatrice de congés payés, gratification au prorata, préavis et indemnité de licenciement).',
+    disclaimer:
+      'Attention : en droit ivoirien (Art. 32.6 du Code du travail), la mention « pour solde de tout compte » souscrite par le travailleur ne lui est pas opposable pour renoncer aux droits qu’il tient de son contrat. Ce document vaut preuve de paiement des sommes effectivement détaillées.',
+    sections: [
+      {
+        heading: 'Détail des sommes versées (à ventiler poste par poste)',
+        items: [
+          '1. Salaire de base du [Date] au [Date] (prorata jours travaillés) : [Montant FCFA]',
+          '2. Indemnité compensatrice de congés payés non pris ([X] jours ouvrables) : [Montant FCFA]',
+          '3. Gratification / prime de fin d’année au prorata temporis (Art. 53 CCI) : [Montant FCFA]',
+          '4. Indemnité compensatrice de préavis (si dispense à l’initiative de l’employeur) : [Montant FCFA]',
+          '5. Indemnité de licenciement (tranches 30 % / 35 % / 40 % selon ancienneté — Décret n° 96-201) : [Montant FCFA]',
+          'Total Brut : [Montant] · Retenues fiscales et sociales (ITS, CNPS, CMU) : [Montant] · NET À PAYER : [Montant FCFA]',
+        ],
+      },
+      {
+        heading: 'Attestation de versement et signatures',
+        items: [
+          'Mode de règlement : [Virement bancaire n° / Chèque n° / Espèces] en date du [Date].',
+          'Je soussigné(e) M./Mme [Nom et Prénoms] reconnais avoir reçu la somme nette de [Montant en chiffres et en lettres FCFA] correspondant au détail ci-dessus, ainsi que mon certificat de travail et mon relevé CNPS.',
+          'Fait en double exemplaire à [Ville], le [Date]. Signatures de l’Employeur et du Salarié.',
+        ],
+      },
+    ],
+    relatedLinks: [
+      { label: 'Décret n° 2017-210 (Indemnités de licenciement et de retraite)', path: '/textes/decret-2017-210-indemnite-licenciement-retraite' },
+      { label: 'Code du travail, Art. 32.6 (Portée du reçu pour solde)', path: '/codes/code-du-travail/articles/ct-art-32-6' },
+    ],
+  },
+  {
+    id: 'mod-reglement-interieur',
+    slug: 'modele-structure-reglement-interieur-entreprise',
+    title: 'Modèle-cadre de règlement intérieur d’entreprise (≥ 10 salariés)',
+    kind: 'MODELE_DOCUMENT',
+    audience: 'EMPLOYEURS',
+    updatedAt: '2026-11-18',
+    isPremium: true,
+    summary:
+      'Trame conforme à l’article 16.1 du Code du travail (obligatoire dès 10 travailleurs) incluant l’organisation technique du travail, la discipline, l’hygiène/sécurité et la procédure de dépôt à l’Inspection du travail.',
+    disclaimer:
+      'Le projet de règlement intérieur doit obligatoirement être communiqué aux délégués du personnel puis soumis au visa de l’Inspecteur du travail et déposé au greffe du Tribunal du travail avant son affichage.',
+    sections: [
+      {
+        heading: 'Chapitres obligatoires du règlement intérieur (Art. 16.1)',
+        items: [
+          'Chapitre I — Objet et champ d’application : s’applique à l’ensemble du personnel de l’établissement [Nom / Site], quelle que soit la nature du contrat.',
+          'Chapitre II — Organisation technique du travail : horaires collectifs, pointage, retards, absences justifiées (délai de 72 h pour certificat médical), congés et utilisation des équipements.',
+          'Chapitre III — Hygiène, santé et sécurité au travail : port des EPI, prévention des accidents du travail, interdiction d’alcool/stupéfiants, lutte contre le harcèlement moral et sexuel (Art. 5 Code du travail).',
+          'Chapitre IV — Discipline et échelle des sanctions : avertissement écrit, mise à pied temporaire (1 à 3 jours / 4 à 8 jours), licenciement ; rappel de la demande d’explication préalable et prohibition des amendes pécuniaires.',
+        ],
+      },
+      {
+        heading: 'Formalités obligatoires de validation et d’entrée en vigueur',
+        items: [
+          '1. Consultation écrite des délégués du personnel (recueil de leurs observations sous 15 jours).',
+          '2. Transmission en 3 exemplaires à l’Inspecteur du travail du ressort pour contrôle de légalité et visa.',
+          '3. Dépôt au greffe du Tribunal du travail et affichage permanent dans les locaux de travail au moins 15 jours avant entrée en vigueur.',
+        ],
+      },
+    ],
+    relatedLinks: [
+      { label: 'Code du travail, Art. 16.1 (Règlement intérieur)', path: '/codes/code-du-travail/articles/ct-art-16-1' },
+      { label: 'Code du travail, Art. 5 (Prévention du harcèlement)', path: '/codes/code-du-travail/articles/ct-art-5' },
+    ],
+  },
+];
+
+export const PRACTICAL_RESOURCES: PracticalResource[] = [
+  ...(practicalResourcesJson as unknown as PracticalResource[]),
+  ...DOCUMENT_MODELS,
 ];

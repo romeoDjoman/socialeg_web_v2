@@ -26,6 +26,8 @@ export const CATEGORY_LABELS: Record<DocumentCategory, string> = {
   THEMATIQUE: 'Dossier thématique',
   ACTUALITE: 'Actualité juridique',
   RESSOURCE: 'Ressource pratique',
+  ANALYSE: 'Analyse doctrinale',
+  REVUE: 'Revue PDF',
 };
 
 export const WORKFLOW_LABELS: Record<EditorialWorkflowStatus, { label: string; colorClass: string }> = {

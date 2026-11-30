@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { FEATURES } from './config/features';
 import { AppProvider } from './context/AppContext';
 import { Layout } from './components/Layout';
 import { HomePage } from './pages/HomePage';
@@ -21,6 +22,10 @@ import {
 } from './pages/InstitutionalPages';
 import { AuthPage, PersonalSpacePage } from './pages/PersonalSpacePage';
 import { AdminPage } from './pages/AdminPage';
+import { AnalysesPage, MagazinesPage } from './pages/AnalysesAndMagazinesPages';
+import { ExpertsPage } from './pages/ExpertsPage';
+import { PaymentReturnPage, SubscriptionPage } from './pages/SubscriptionPage';
+import { NotificationsPage, PrivacyAndCookiesPage, TermsPage } from './pages/LegalCompliancePages';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -80,23 +85,41 @@ function AppRoutes() {
         <Route path="/normes-internationales" element={<InternationalPage />} />
         <Route path="/normes-internationales/:slug" element={<InternationalPage />} />
 
-        {/* Thématiques, Actualités, Ressources & Parcours */}
+        {/* Thématiques, Actualités, Ressources (Revues, Modèles, Fiches Pratiques) & Parcours */}
         <Route path="/thematiques" element={<TopicsPage />} />
         <Route path="/thematiques/:slug" element={<TopicsPage />} />
         <Route path="/actualites" element={<NewsPage />} />
         <Route path="/actualites/:slug" element={<NewsPage />} />
-        <Route path="/ressources" element={<ResourcesPage />} />
-        <Route path="/ressources/:slug" element={<ResourcesPage />} />
+        <Route path="/revues" element={<MagazinesPage />} />
+        <Route path="/modeles" element={<ResourcesPage section="modeles" />} />
+        <Route path="/modeles/:slug" element={<ResourcesPage section="modeles" />} />
+        <Route path="/fiches-pratiques" element={<ResourcesPage section="fiches" />} />
+        <Route path="/fiches-pratiques/:slug" element={<ResourcesPage section="fiches" />} />
+        <Route path="/ressources" element={<ResourcesPage section="all" />} />
+        <Route path="/ressources/:slug" element={<ResourcesPage section="all" />} />
         <Route path="/employeurs" element={<ProfilePathPage profile="employeurs" />} />
         <Route path="/salaries" element={<ProfilePathPage profile="salaries" />} />
 
-        {/* Institutionnel & Références */}
+        {/* Doctrine, Abonnements & Notifications */}
+        <Route path="/analyses" element={<AnalysesPage />} />
+        <Route path="/analyses/:slug" element={<AnalysesPage />} />
+        <Route
+          path="/experts"
+          element={FEATURES.EXPERTS_ENABLED ? <ExpertsPage /> : <Navigate to="/" replace />}
+        />
+        <Route path="/abonnements" element={<SubscriptionPage />} />
+        <Route path="/paiement/retour" element={<PaymentReturnPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
+
+        {/* Institutionnel, Conformité RGPD & Références */}
         <Route path="/glossaire" element={<GlossaryPage />} />
         <Route path="/sources" element={<SourcesPage />} />
         <Route path="/methodologie" element={<MethodologyPage />} />
         <Route path="/aide" element={<HelpPage />} />
         <Route path="/a-propos" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
+        <Route path="/confidentialite" element={<PrivacyAndCookiesPage />} />
+        <Route path="/cgu" element={<TermsPage />} />
 
         {/* Authentification & Espace personnel */}
         <Route path="/connexion" element={<AuthPage mode="connexion" />} />
@@ -105,6 +128,7 @@ function AppRoutes() {
         <Route path="/espace-personnel/favoris" element={<PersonalSpacePage />} />
         <Route path="/espace-personnel/collections" element={<PersonalSpacePage />} />
         <Route path="/espace-personnel/alertes" element={<PersonalSpacePage />} />
+        <Route path="/espace-personnel/compte" element={<PersonalSpacePage />} />
 
         {/* 404 */}
         <Route path="*" element={<NotFoundPage />} />

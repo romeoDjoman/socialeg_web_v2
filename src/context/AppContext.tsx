@@ -1,25 +1,48 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut as firebaseSignOut, type User as FirebaseUser } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithPopup,
+  signOut as firebaseSignOut,
+  type User as FirebaseUser,
+} from 'firebase/auth';
 import { auth, googleAuthProvider } from '../lib/firebase';
 import { LEGAL_CODES } from '../data/codesData';
 import { LEGAL_DOCUMENTS } from '../data/legislationData';
 import { COLLECTIVE_AGREEMENTS, COURT_DECISIONS, INTERNATIONAL_INSTRUMENTS } from '../data/collectiveAndIntlData';
-import { NEWS_ARTICLES, PRACTICAL_RESOURCES, TOPIC_DOSSIERS } from '../data/topicsAndResourcesData';
+import { PRACTICAL_RESOURCES, TOPIC_DOSSIERS } from '../data/topicsAndResourcesData';
+import {
+  EDITORIAL_CATEGORIES,
+  LEGAL_ANALYSES,
+  LEGAL_EXPERTS,
+  LEGAL_MAGAZINES,
+  REAL_NEWS_ARTICLES,
+} from '../data/editorialExtrasData';
 import { GLOSSARY_ENTRIES, OFFICIAL_SOURCES } from '../data/sources';
 import type {
+  AppNotification,
   BookmarkItem,
   CollectiveAgreement,
   CourtDecision,
+  EditorialCategory,
   ErrorReportItem,
+  ExpertAppointment,
   GlossaryEntry,
   InternationalInstrument,
   LegalAlertItem,
+  LegalAnalysis,
   LegalCode,
   LegalDocument,
+  LegalExpert,
+  LegalMagazine,
   NewsArticle,
   OfficialSource,
+  PaymentRecord,
   PracticalResource,
+  ReadingTheme,
   SavedSearchItem,
+  SubscriptionPlanCode,
+  SubscriptionRecord,
   TopicDossier,
   UserCollection,
   UserProfile,
@@ -32,8 +55,27 @@ interface ReadingHistoryItem {
   visitedAt: string;
 }
 
+export interface SubscriptionPlanInfo {
+  code: SubscriptionPlanCode;
+  name: string;
+  tagline: string;
+  billingCycle: 'MONTHLY' | 'ANNUAL';
+  durationDays: number;
+  priceXof: number;
+  priceEurCents: number;
+  priceEurDisplay: string;
+  badge?: string;
+  features: string[];
+}
+
+export interface PaymentGatewaysStatus {
+  stripeConfigured: boolean;
+  cinetpayConfigured: boolean;
+}
+
 interface AppContextValue {
   user: UserProfile | null;
+  hasProAccess: boolean;
   authLoading: boolean;
   authError: string | null;
   signInWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
@@ -44,8 +86,12 @@ interface AppContextValue {
   updateOwnProfile: (payload: {
     name?: string;
     organization?: string;
+    phone?: string;
+    avatarUrl?: string | null;
     profileType?: UserProfile['profileType'];
   }) => Promise<{ ok: boolean; error?: string }>;
+  requestPasswordReset: () => Promise<{ ok: boolean; error?: string }>;
+  deleteOwnAccount: () => Promise<{ ok: boolean; error?: string }>;
 
   // Live PostgreSQL public corpus
   codes: LegalCode[];
@@ -58,8 +104,56 @@ interface AppContextValue {
   resources: PracticalResource[];
   glossary: GlossaryEntry[];
   sources: OfficialSource[];
+  categories: EditorialCategory[];
+  experts: LegalExpert[];
+  analyses: LegalAnalysis[];
+  magazines: LegalMagazine[];
+  plans: SubscriptionPlanInfo[];
+  paymentGatewaysStatus: PaymentGatewaysStatus;
   siteSettings: Record<string, string>;
   refreshPublicCorpus: () => Promise<void>;
+
+  // Notifications, appointments, billing
+  notifications: AppNotification[];
+  unreadNotificationsCount: number;
+  markNotificationRead: (notificationId: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
+
+  appointments: ExpertAppointment[];
+  createAppointment: (payload: {
+    expertId: string;
+    requesterName: string;
+    requesterEmail: string;
+    requesterPhone?: string;
+    preferredDate: string;
+    subject: string;
+    notes?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  cancelAppointment: (id: string) => Promise<void>;
+
+  subscriptions: SubscriptionRecord[];
+  payments: PaymentRecord[];
+  cancelActiveSubscription: () => Promise<{ ok: boolean; error?: string }>;
+
+  // Official PDF/DOCX export helper (returns subscriptionRequired flag on 401/403)
+  downloadOfficialExport: (
+    url: string,
+    filename: string
+  ) => Promise<{ ok: boolean; subscriptionRequired?: boolean; error?: string }>;
+
+  // Reading comfort & global theme
+  readingTheme: ReadingTheme;
+  setReadingTheme: (theme: ReadingTheme) => void;
+  readingFontSize: number;
+  setReadingFontSize: (size: number) => void;
+  globalDarkMode: boolean;
+  toggleGlobalDarkMode: () => void;
+
+  // Offline saved codes/docs
+  offlineSavedIds: string[];
+  saveForOffline: (id: string, payload: unknown) => boolean;
+  removeOfflineItem: (id: string) => void;
+  isSavedOffline: (id: string) => boolean;
 
   // Personal space (synced to Cloud SQL when authenticated, local fallback for guests)
   bookmarks: BookmarkItem[];
@@ -107,6 +201,61 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 const STORAGE_PREFIX = 'socialeg_guest_v2_';
 
+const DEFAULT_PLANS: SubscriptionPlanInfo[] = [
+  {
+    code: 'PRO_MONTHLY',
+    name: 'Socialeg Pro Mensuel',
+    tagline: 'Pour juristes, RH et praticiens en veille permanente.',
+    billingCycle: 'MONTHLY',
+    durationDays: 31,
+    priceXof: 5000,
+    priceEurCents: 790,
+    priceEurDisplay: '7,90 € / mois',
+    features: [
+      'Accès illimité aux Analyses & Doctrine d’experts',
+      'Téléchargement intégral des Revues & Magazines PDF',
+      'Accès complet aux 44 lois, décrets, arrêtés & 106 articles CCI 1977',
+      'Accès intégral aux 98 Fiches pratiques et modèles RH',
+      'Exports officiels PDF & Word (.docx) de tous les codes et textes',
+    ],
+  },
+  {
+    code: 'PRO_ANNUAL',
+    name: 'Socialeg Pro Annuel',
+    tagline: '2 mois offerts — la formule privilégiée par les cabinets et DRH.',
+    billingCycle: 'ANNUAL',
+    durationDays: 366,
+    priceXof: 48000,
+    priceEurCents: 7500,
+    priceEurDisplay: '75,00 € / an',
+    badge: 'Meilleur rapport qualité-prix',
+    features: [
+      'Tous les avantages de Socialeg Pro Mensuel pendant 12 mois',
+      'Économie de 20 % par rapport au tarif mensuel (soit 4 000 FCFA/mois)',
+      'Exports PDF & Word (.docx) illimités pour vos dossiers contentieux',
+      'Accès complet aux archives de la Revue Sociale Socialeg',
+      'Alertes de veille juridique illimitées et collections thématiques',
+    ],
+  },
+  {
+    code: 'ENTERPRISE_ANNUAL',
+    name: 'Socialeg Entreprise & Cabinet',
+    tagline: 'Pour directions juridiques, cabinets d’avocats et groupes multi-sites.',
+    billingCycle: 'ANNUAL',
+    durationDays: 366,
+    priceXof: 120000,
+    priceEurCents: 18500,
+    priceEurDisplay: '185,00 € / an',
+    badge: 'Organisations & Cabinets',
+    features: [
+      'Tous les avantages de Socialeg Pro Annuel',
+      'Accompagnement prioritaire sur les mises à jour JORCI / CNPS',
+      'Exports illimités PDF & Word (.docx) avec références consolidées',
+      'Accès prioritaire aux consultations d’experts en droit social',
+    ],
+  },
+];
+
 function readLS<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(STORAGE_PREFIX + key);
@@ -135,17 +284,57 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Live PostgreSQL corpus (pre-populated with initial corpus for instant first paint, hydrated from Cloud SQL)
   const [codes, setCodes] = useState<LegalCode[]>(LEGAL_CODES);
   const [publishedDocuments, setPublishedDocuments] = useState<LegalDocument[]>(
-    LEGAL_DOCUMENTS.filter((d) => d.workflowStatus === 'PUBLIE')
+    LEGAL_DOCUMENTS.filter((d) => d.workflowStatus === 'PUBLIE').map((d, idx) => ({
+      ...d,
+      isPremium: typeof d.isPremium === 'boolean' ? d.isPremium : idx >= 10,
+    }))
   );
   const [decisions, setDecisions] = useState<CourtDecision[]>(COURT_DECISIONS);
   const [agreements, setAgreements] = useState<CollectiveAgreement[]>(COLLECTIVE_AGREEMENTS);
   const [instruments, setInstruments] = useState<InternationalInstrument[]>(INTERNATIONAL_INSTRUMENTS);
   const [topics, setTopics] = useState<TopicDossier[]>(TOPIC_DOSSIERS);
-  const [news, setNews] = useState<NewsArticle[]>(NEWS_ARTICLES);
-  const [resources, setResources] = useState<PracticalResource[]>(PRACTICAL_RESOURCES);
+  const [news, setNews] = useState<NewsArticle[]>(REAL_NEWS_ARTICLES);
+  const [resources, setResources] = useState<PracticalResource[]>(
+    PRACTICAL_RESOURCES.map((r, idx) => ({
+      ...r,
+      isPremium: typeof r.isPremium === 'boolean' ? r.isPremium : idx >= 20,
+    }))
+  );
   const [glossary, setGlossary] = useState<GlossaryEntry[]>(GLOSSARY_ENTRIES);
   const [sources, setSources] = useState<OfficialSource[]>(OFFICIAL_SOURCES);
+  const [categories, setCategories] = useState<EditorialCategory[]>(EDITORIAL_CATEGORIES);
+  const [experts, setExperts] = useState<LegalExpert[]>(LEGAL_EXPERTS);
+  const [analyses, setAnalyses] = useState<LegalAnalysis[]>(LEGAL_ANALYSES);
+  const [magazines, setMagazines] = useState<LegalMagazine[]>(LEGAL_MAGAZINES);
+  const [plans, setPlans] = useState<SubscriptionPlanInfo[]>(DEFAULT_PLANS);
+  const [paymentGatewaysStatus, setPaymentGatewaysStatus] = useState<PaymentGatewaysStatus>({
+    stripeConfigured: false,
+    cinetpayConfigured: false,
+  });
   const [siteSettings, setSiteSettings] = useState<Record<string, string>>({});
+
+  // Notifications, appointments, subscriptions & payments
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [guestReadNotifIds, setGuestReadNotifIds] = useState<string[]>(() =>
+    readLS<string[]>('read_notifications', [])
+  );
+  const [appointments, setAppointments] = useState<ExpertAppointment[]>([]);
+  const [subscriptions, setSubscriptions] = useState<SubscriptionRecord[]>([]);
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
+
+  // Reading comfort & global theme preferences
+  const [readingTheme, setReadingThemeState] = useState<ReadingTheme>(() =>
+    readLS<ReadingTheme>('reading_theme', 'light')
+  );
+  const [readingFontSize, setReadingFontSizeState] = useState<number>(() =>
+    readLS<number>('reading_font_size', 16)
+  );
+  const [globalDarkMode, setGlobalDarkMode] = useState<boolean>(() =>
+    readLS<boolean>('global_dark_mode', false)
+  );
+  const [offlineSavedIds, setOfflineSavedIds] = useState<string[]>(() =>
+    readLS<string[]>('offline_saved_ids', [])
+  );
 
   // Personal workspace state
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => readLS<BookmarkItem[]>('bookmarks', []));
@@ -154,6 +343,62 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [alerts, setAlerts] = useState<LegalAlertItem[]>(() => readLS<LegalAlertItem[]>('alerts', []));
   const [notes, setNotes] = useState<Record<string, string>>(() => readLS<Record<string, string>>('notes', {}));
   const [history, setHistory] = useState<ReadingHistoryItem[]>(() => readLS<ReadingHistoryItem[]>('history', []));
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = globalDarkMode ? 'dark' : 'light';
+    writeLS('global_dark_mode', globalDarkMode);
+  }, [globalDarkMode]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--reader-font-size', `${readingFontSize}px`);
+    writeLS('reading_font_size', readingFontSize);
+  }, [readingFontSize]);
+
+  useEffect(() => {
+    writeLS('reading_theme', readingTheme);
+  }, [readingTheme]);
+
+  const setReadingTheme = useCallback((theme: ReadingTheme) => {
+    setReadingThemeState(theme);
+  }, []);
+
+  const setReadingFontSize = useCallback((size: number) => {
+    const clamped = Math.min(22, Math.max(14, Math.round(size)));
+    setReadingFontSizeState(clamped);
+  }, []);
+
+  const toggleGlobalDarkMode = useCallback(() => {
+    setGlobalDarkMode((prev) => !prev);
+  }, []);
+
+  const saveForOffline = useCallback((id: string, payload: unknown): boolean => {
+    try {
+      localStorage.setItem(`socialeg_offline_item_${id}`, JSON.stringify({ savedAt: new Date().toISOString(), data: payload }));
+      setOfflineSavedIds((prev) => {
+        const next = prev.includes(id) ? prev : [id, ...prev];
+        writeLS('offline_saved_ids', next);
+        return next;
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const removeOfflineItem = useCallback((id: string) => {
+    try {
+      localStorage.removeItem(`socialeg_offline_item_${id}`);
+    } catch {
+      // ignore
+    }
+    setOfflineSavedIds((prev) => {
+      const next = prev.filter((item) => item !== id);
+      writeLS('offline_saved_ids', next);
+      return next;
+    });
+  }, []);
+
+  const isSavedOffline = useCallback((id: string) => offlineSavedIds.includes(id), [offlineSavedIds]);
 
   const getIdToken = useCallback(async (): Promise<string | null> => {
     const fbUser = firebaseUserRef.current || auth.currentUser;
@@ -201,11 +446,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (Array.isArray(data.resources)) setResources(data.resources);
       if (Array.isArray(data.glossary)) setGlossary(data.glossary);
       if (Array.isArray(data.sources)) setSources(data.sources);
+      if (Array.isArray(data.categories)) setCategories(data.categories);
+      if (Array.isArray(data.experts)) setExperts(data.experts);
+      if (Array.isArray(data.analyses)) setAnalyses(data.analyses);
+      if (Array.isArray(data.magazines)) setMagazines(data.magazines);
+      if (Array.isArray(data.plans) && data.plans.length > 0) setPlans(data.plans);
+      if (data.paymentGatewaysStatus) setPaymentGatewaysStatus(data.paymentGatewaysStatus);
       if (data.settings && typeof data.settings === 'object') setSiteSettings(data.settings);
+      if (Array.isArray(data.notifications) && !firebaseUserRef.current) {
+        setNotifications(
+          data.notifications.map((n: AppNotification) => ({
+            ...n,
+            isRead: guestReadNotifIds.includes(n.id),
+          }))
+        );
+      }
     } catch {
       // Keep initial fallback seamlessly if offline
     }
-  }, []);
+  }, [guestReadNotifIds]);
 
   const syncAuthenticatedUser = useCallback(async (fbUser: FirebaseUser, forceRefresh = false) => {
     try {
@@ -231,6 +490,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSavedSearches(data.workspace.savedSearches || []);
         setNotes(data.workspace.notes || {});
       }
+      if (Array.isArray(data.appointments)) setAppointments(data.appointments);
+      if (Array.isArray(data.subscriptions)) setSubscriptions(data.subscriptions);
+      if (Array.isArray(data.payments)) setPayments(data.payments);
+      if (Array.isArray(data.notifications)) setNotifications(data.notifications);
     } catch {
       setAuthError('Erreur de connexion au serveur d’authentification.');
     }
@@ -254,6 +517,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } else {
         idTokenRef.current = null;
         setUser(null);
+        setAppointments([]);
+        setSubscriptions([]);
+        setPayments([]);
         setBookmarks(readLS<BookmarkItem[]>('bookmarks', []));
         setCollections(readLS<UserCollection[]>('collections', []));
         setAlerts(readLS<LegalAlertItem[]>('alerts', []));
@@ -288,10 +554,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     firebaseUserRef.current = null;
     idTokenRef.current = null;
     setUser(null);
+    setAppointments([]);
+    setSubscriptions([]);
+    setPayments([]);
   }, []);
 
   const updateOwnProfile = useCallback(
-    async (payload: { name?: string; organization?: string; profileType?: UserProfile['profileType'] }) => {
+    async (payload: {
+      name?: string;
+      organization?: string;
+      phone?: string;
+      avatarUrl?: string | null;
+      profileType?: UserProfile['profileType'];
+    }) => {
       if (!firebaseUserRef.current) return { ok: false, error: 'Non authentifié.' };
       try {
         const res = await authFetch('/api/v1/me', {
@@ -300,19 +575,167 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
         const data = await res.json();
         if (!res.ok) return { ok: false, error: data.error || 'Mise à jour impossible.' };
-        setUser((prev) =>
-          prev
-            ? {
-                ...prev,
-                name: data.profile.name,
-                organization: data.profile.organization || undefined,
-                profileType: data.profile.profileType,
-              }
-            : prev
-        );
+        setUser(data.profile as UserProfile);
         return { ok: true };
       } catch {
         return { ok: false, error: 'Erreur réseau.' };
+      }
+    },
+    [authFetch]
+  );
+
+  const requestPasswordReset = useCallback(async () => {
+    const email = user?.email || firebaseUserRef.current?.email;
+    if (!email) return { ok: false, error: 'Aucune adresse courriel associée.' };
+    try {
+      await sendPasswordResetEmail(auth, email);
+      return { ok: true };
+    } catch (error: any) {
+      return { ok: false, error: error?.message || 'Impossible d’envoyer le lien de réinitialisation.' };
+    }
+  }, [user]);
+
+  const deleteOwnAccount = useCallback(async () => {
+    if (!firebaseUserRef.current) return { ok: false, error: 'Non authentifié.' };
+    try {
+      const res = await authFetch('/api/v1/me', { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return { ok: false, error: data.error || 'Suppression impossible.' };
+      await firebaseSignOut(auth).catch(() => {});
+      firebaseUserRef.current = null;
+      idTokenRef.current = null;
+      setUser(null);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Erreur réseau lors de la suppression.' };
+    }
+  }, [authFetch]);
+
+  const markNotificationRead = useCallback(
+    async (notificationId: string) => {
+      if (firebaseUserRef.current) {
+        const res = await authFetch('/api/v1/me/notifications/read', {
+          method: 'POST',
+          body: JSON.stringify({ notificationId }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.notifications)) setNotifications(data.notifications);
+        }
+        return;
+      }
+      setGuestReadNotifIds((prev) => {
+        const next = prev.includes(notificationId) ? prev : [...prev, notificationId];
+        writeLS('read_notifications', next);
+        return next;
+      });
+      setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, isRead: true } : n)));
+    },
+    [authFetch]
+  );
+
+  const markAllNotificationsRead = useCallback(async () => {
+    if (firebaseUserRef.current) {
+      const res = await authFetch('/api/v1/me/notifications/read', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.notifications)) setNotifications(data.notifications);
+      }
+      return;
+    }
+    const allIds = notifications.map((n) => n.id);
+    setGuestReadNotifIds(allIds);
+    writeLS('read_notifications', allIds);
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+  }, [authFetch, notifications]);
+
+  const createAppointment = useCallback(
+    async (payload: {
+      expertId: string;
+      requesterName: string;
+      requesterEmail: string;
+      requesterPhone?: string;
+      preferredDate: string;
+      subject: string;
+      notes?: string;
+    }) => {
+      if (!firebaseUserRef.current) {
+        return { ok: false, error: 'Veuillez vous connecter pour réserver un rendez-vous.' };
+      }
+      try {
+        const res = await authFetch('/api/v1/me/appointments', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) return { ok: false, error: data.error || 'Impossible d’enregistrer le rendez-vous.' };
+        if (Array.isArray(data.appointments)) setAppointments(data.appointments);
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Erreur réseau.' };
+      }
+    },
+    [authFetch]
+  );
+
+  const cancelAppointment = useCallback(
+    async (id: string) => {
+      if (!firebaseUserRef.current) return;
+      const res = await authFetch(`/api/v1/me/appointments/${encodeURIComponent(id)}/cancel`, {
+        method: 'PATCH',
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.appointments)) setAppointments(data.appointments);
+      }
+    },
+    [authFetch]
+  );
+
+  const cancelActiveSubscription = useCallback(async () => {
+    if (!firebaseUserRef.current) return { ok: false, error: 'Non authentifié.' };
+    try {
+      const res = await authFetch('/api/v1/me/subscription/cancel', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, error: data.error || 'Résiliation impossible.' };
+      await refreshSession();
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Erreur réseau.' };
+    }
+  }, [authFetch, refreshSession]);
+
+  const downloadOfficialExport = useCallback(
+    async (url: string, filename: string) => {
+      try {
+        const res = await authFetch(url, { method: 'GET' });
+        if (res.status === 401 || res.status === 403) {
+          const data = await res.json().catch(() => ({}));
+          return {
+            ok: false,
+            subscriptionRequired: true,
+            error: data.error || 'Un abonnement Socialeg Pro est requis pour cet export officiel.',
+          };
+        }
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          return { ok: false, error: data.error || 'Impossible de télécharger le fichier.' };
+        }
+        const blob = await res.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Erreur réseau lors du téléchargement.' };
       }
     },
     [authFetch]
@@ -606,10 +1029,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [authFetch]
   );
 
+  const hasProAccess = Boolean(user?.hasProAccess);
+  const unreadNotificationsCount = notifications.filter((n) => !n.isRead).length;
+
   return (
     <AppContext.Provider
       value={{
         user,
+        hasProAccess,
         authLoading,
         authError,
         signInWithGoogle,
@@ -618,6 +1045,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         getIdToken,
         authFetch,
         updateOwnProfile,
+        requestPasswordReset,
+        deleteOwnAccount,
         codes,
         publishedDocuments,
         decisions,
@@ -628,8 +1057,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         resources,
         glossary,
         sources,
+        categories,
+        experts,
+        analyses,
+        magazines,
+        plans,
+        paymentGatewaysStatus,
         siteSettings,
         refreshPublicCorpus,
+        notifications,
+        unreadNotificationsCount,
+        markNotificationRead,
+        markAllNotificationsRead,
+        appointments,
+        createAppointment,
+        cancelAppointment,
+        subscriptions,
+        payments,
+        cancelActiveSubscription,
+        downloadOfficialExport,
+        readingTheme,
+        setReadingTheme,
+        readingFontSize,
+        setReadingFontSize,
+        globalDarkMode,
+        toggleGlobalDarkMode,
+        offlineSavedIds,
+        saveForOffline,
+        removeOfflineItem,
+        isSavedOffline,
         bookmarks,
         toggleBookmark,
         isBookmarked,

@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, Menu, Search, User, X } from 'lucide-react';
+import { Bell, ChevronDown, Crown, Menu, Moon, Search, Sun, User, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { OfflineIndicator, PrivacyConsentBanner, PWAInstallButton } from './PWAComponents';
+
+import { FEATURES } from '../config/features';
 
 const CORPUS_DROPDOWN_ITEMS = [
   { label: 'Codes', to: '/codes', description: 'Code du travail & Code de prévoyance sociale' },
@@ -12,21 +15,40 @@ const CORPUS_DROPDOWN_ITEMS = [
   { label: 'Thématiques', to: '/thematiques', description: 'Encyclopédie juridique par sujet' },
 ];
 
-const TRAILING_NAV = [
-  { label: 'Actualités', to: '/actualites', end: false },
-  { label: 'Ressources', to: '/ressources', end: false },
+const RESSOURCES_DROPDOWN_ITEMS = [
+  { label: 'Revues', to: '/revues', description: 'Revues trimestrielles et magazines PDF du droit social' },
+  { label: 'Modèles', to: '/modeles', description: 'Modèles de contrats, lettres RH, certificats et actes types' },
+  { label: 'Fiches Pratiques', to: '/fiches-pratiques', description: 'Fiches juridiques, guides opérationnels et procédures sociales' },
+  { label: 'Analyses & Doctrine', to: '/analyses', description: 'Commentaires approfondis et éclairages juridiques' },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const { user, bookmarks, siteSettings } = useApp();
+  const {
+    user,
+    hasProAccess,
+    bookmarks,
+    siteSettings,
+    globalDarkMode,
+    toggleGlobalDarkMode,
+    notifications,
+    unreadNotificationsCount,
+    markNotificationRead,
+    markAllNotificationsRead,
+  } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [corpusMenuOpen, setCorpusMenuOpen] = useState(false);
+  const [resourcesMenuOpen, setResourcesMenuOpen] = useState(false);
   const [mobileCorpusOpen, setMobileCorpusOpen] = useState(false);
+  const [mobileResourcesOpen, setMobileResourcesOpen] = useState(false);
+  const [notifMenuOpen, setNotifMenuOpen] = useState(false);
   const [headerQuery, setHeaderQuery] = useState('');
   const corpusDropdownRef = useRef<HTMLDivElement>(null);
+  const resourcesDropdownRef = useRef<HTMLDivElement>(null);
+  const notifDropdownRef = useRef<HTMLDivElement>(null);
   const hoverOpenedAtRef = useRef<number>(0);
+  const resourcesHoverOpenedAtRef = useRef<number>(0);
 
   const isHome = location.pathname === '/';
   const isCodeReader = location.pathname.startsWith('/codes/') && location.pathname !== '/codes';
@@ -37,20 +59,39 @@ export function Layout({ children }: { children: React.ReactNode }) {
       (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
     ) || location.pathname.startsWith('/textes/');
 
+  const isResourcesActive =
+    RESSOURCES_DROPDOWN_ITEMS.some(
+      (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
+    ) ||
+    location.pathname === '/ressources' ||
+    location.pathname.startsWith('/ressources/');
+
   useEffect(() => {
     setCorpusMenuOpen(false);
+    setResourcesMenuOpen(false);
+    setNotifMenuOpen(false);
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!corpusMenuOpen) return;
+    if (!corpusMenuOpen && !resourcesMenuOpen && !notifMenuOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
       if (corpusDropdownRef.current && !corpusDropdownRef.current.contains(event.target as Node)) {
         setCorpusMenuOpen(false);
       }
+      if (resourcesDropdownRef.current && !resourcesDropdownRef.current.contains(event.target as Node)) {
+        setResourcesMenuOpen(false);
+      }
+      if (notifDropdownRef.current && !notifDropdownRef.current.contains(event.target as Node)) {
+        setNotifMenuOpen(false);
+      }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setCorpusMenuOpen(false);
+      if (event.key === 'Escape') {
+        setCorpusMenuOpen(false);
+        setResourcesMenuOpen(false);
+        setNotifMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
@@ -58,7 +99,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [corpusMenuOpen]);
+  }, [corpusMenuOpen, resourcesMenuOpen, notifMenuOpen]);
 
   const codeMatch = location.pathname.match(/^\/codes\/([^/]+)/);
   const routeTransitionKey = codeMatch ? `/codes/${codeMatch[1]}` : location.pathname;
@@ -164,7 +205,107 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </form>
             )}
 
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="hidden xl:block">
+                <PWAInstallButton />
+              </div>
+
+              <button
+                type="button"
+                onClick={toggleGlobalDarkMode}
+                aria-label={globalDarkMode ? 'Passer au thème clair' : 'Passer au thème sombre'}
+                title={globalDarkMode ? 'Thème clair' : 'Thème sombre'}
+                className="g-btn-tonal inline-flex items-center justify-center w-9 h-9 cursor-pointer"
+              >
+                {globalDarkMode ? (
+                  <Sun className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Moon className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+
+              {/* Notification Center Bell */}
+              <div ref={notifDropdownRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifMenuOpen((v) => !v)}
+                  aria-expanded={notifMenuOpen}
+                  aria-label="Ouvrir le centre de notifications"
+                  className="g-btn-tonal relative inline-flex items-center justify-center w-9 h-9 cursor-pointer"
+                >
+                  <Bell className="w-4 h-4" aria-hidden="true" />
+                  {unreadNotificationsCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-status-danger text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                      {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifMenuOpen && (
+                  <div className="g-menu absolute right-0 top-full mt-2 w-80 sm:w-96 z-50 overflow-hidden drawer-slide-enter">
+                    <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                        Notifications ({unreadNotificationsCount})
+                      </span>
+                      {user && unreadNotificationsCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => markAllNotificationsRead()}
+                          className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
+                        >
+                          Tout marquer lu
+                        </button>
+                      )}
+                    </div>
+                    <div className="max-h-80 overflow-y-auto divide-y divide-border-subtle">
+                      {notifications.length === 0 ? (
+                        <p className="p-4 text-xs text-muted-foreground text-center">
+                          Aucune notification récente.
+                        </p>
+                      ) : (
+                        notifications.slice(0, 6).map((n) => (
+                          <Link
+                            key={n.id}
+                            to={n.linkPath || '/notifications'}
+                            onClick={() => {
+                              if (user && !n.isRead) markNotificationRead(n.id);
+                              setNotifMenuOpen(false);
+                            }}
+                            className={`block px-4 py-3 hover:bg-surface-secondary hover:no-underline ${
+                              !n.isRead ? 'bg-primary-subtle/35' : ''
+                            }`}
+                          >
+                            <p className="text-xs font-semibold text-foreground line-clamp-1">{n.title}</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2">{n.body}</p>
+                          </Link>
+                        ))
+                      )}
+                    </div>
+                    <div className="px-4 py-2.5 border-t border-border bg-surface-secondary text-center">
+                      <Link
+                        to="/notifications"
+                        onClick={() => setNotifMenuOpen(false)}
+                        className="text-xs font-semibold text-primary hover:underline"
+                      >
+                        Voir toutes les notifications →
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <Link
+                to="/abonnements"
+                className={`hidden md:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg hover:no-underline whitespace-nowrap shrink-0 ${
+                  hasProAccess
+                    ? 'bg-status-success-subtle text-status-success'
+                    : 'g-btn-primary'
+                }`}
+              >
+                <Crown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{hasProAccess ? 'Socialeg Pro' : 'Passer Pro'}</span>
+              </Link>
+
               <Link
                 to="/espace-personnel"
                 className="g-btn-tonal hidden sm:inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium hover:text-brand-blue-hover hover:no-underline whitespace-nowrap shrink-0"
@@ -189,11 +330,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          {/* Primary Navigation Row */}
+          {/* Primary Navigation Row: Accueil, Actualité, Corpus, Ressources */}
           <nav
             aria-label="Navigation principale"
             className="hidden lg:flex items-center gap-1 h-12"
           >
+            {/* 1. Accueil */}
             <NavLink
               to="/"
               end
@@ -208,11 +350,26 @@ export function Layout({ children }: { children: React.ReactNode }) {
               Accueil
             </NavLink>
 
-            {/* Unified Corpus juridique Dropdown */}
+            {/* 2. Actualité */}
+            <NavLink
+              to="/actualites"
+              className={({ isActive }) =>
+                `px-3.5 py-1.5 text-sm whitespace-nowrap shrink-0 rounded-md hover:no-underline ${
+                  isActive
+                    ? 'bg-primary-subtle text-brand-blue font-semibold'
+                    : 'text-foreground font-medium hover:bg-surface-secondary hover:text-brand-blue'
+                }`
+              }
+            >
+              Actualité
+            </NavLink>
+
+            {/* 3. Corpus (Super-menu) */}
             <div
               ref={corpusDropdownRef}
               className="relative"
               onMouseEnter={() => {
+                setResourcesMenuOpen(false);
                 if (!corpusMenuOpen) {
                   hoverOpenedAtRef.current = Date.now();
                   setCorpusMenuOpen(true);
@@ -229,6 +386,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 aria-haspopup="menu"
                 aria-controls="corpus-juridique-menu"
                 onClick={() => {
+                  setResourcesMenuOpen(false);
                   if (Date.now() - hoverOpenedAtRef.current < 400) {
                     setCorpusMenuOpen(true);
                     return;
@@ -241,7 +399,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     : 'text-foreground font-medium hover:bg-surface-secondary hover:text-brand-blue'
                 }`}
               >
-                <span>Corpus juridique</span>
+                <span>Corpus</span>
                 <ChevronDown
                   className={`w-4 h-4 transition-transform duration-200 ${corpusMenuOpen ? 'rotate-180' : ''}`}
                   aria-hidden="true"
@@ -252,7 +410,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <div
                   id="corpus-juridique-menu"
                   role="menu"
-                  aria-label="Corpus juridiques"
+                  aria-label="Corpus juridique"
                   className="drawer-slide-enter absolute left-0 top-full pt-2 z-50 w-[520px]"
                 >
                   <div className="g-menu p-2 grid grid-cols-2 gap-1">
@@ -281,11 +439,84 @@ export function Layout({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
-            {TRAILING_NAV.map((item) => (
+            {/* 4. Ressources (Super-menu : Revues, Modèles, Fiches Pratiques, Analyses) */}
+            <div
+              ref={resourcesDropdownRef}
+              className="relative"
+              onMouseEnter={() => {
+                setCorpusMenuOpen(false);
+                if (!resourcesMenuOpen) {
+                  resourcesHoverOpenedAtRef.current = Date.now();
+                  setResourcesMenuOpen(true);
+                }
+              }}
+              onMouseLeave={() => {
+                resourcesHoverOpenedAtRef.current = 0;
+                setResourcesMenuOpen(false);
+              }}
+            >
+              <button
+                type="button"
+                aria-expanded={resourcesMenuOpen}
+                aria-haspopup="menu"
+                aria-controls="ressources-super-menu"
+                onClick={() => {
+                  setCorpusMenuOpen(false);
+                  if (Date.now() - resourcesHoverOpenedAtRef.current < 400) {
+                    setResourcesMenuOpen(true);
+                    return;
+                  }
+                  setResourcesMenuOpen((open) => !open);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm whitespace-nowrap shrink-0 rounded-md cursor-pointer ${
+                  isResourcesActive || resourcesMenuOpen
+                    ? 'bg-primary-subtle text-brand-blue font-semibold'
+                    : 'text-foreground font-medium hover:bg-surface-secondary hover:text-brand-blue'
+                }`}
+              >
+                <span>Ressources</span>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform duration-200 ${resourcesMenuOpen ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {resourcesMenuOpen && (
+                <div
+                  id="ressources-super-menu"
+                  role="menu"
+                  aria-label="Ressources"
+                  className="drawer-slide-enter absolute left-0 top-full pt-2 z-50 w-[520px]"
+                >
+                  <div className="g-menu p-2 grid grid-cols-2 gap-1">
+                    {RESSOURCES_DROPDOWN_ITEMS.map((item) => (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        role="menuitem"
+                        onClick={() => setResourcesMenuOpen(false)}
+                        className={({ isActive }) =>
+                          `g-row block px-3.5 py-2.5 hover:no-underline ${
+                            isActive
+                              ? 'bg-primary-subtle text-brand-blue'
+                              : 'text-foreground hover:text-brand-blue'
+                          }`
+                        }
+                      >
+                        <span className="block text-sm font-semibold leading-snug">{item.label}</span>
+                        <span className="block text-xs text-muted-foreground mt-0.5 leading-snug">
+                          {item.description}
+                        </span>
+                      </NavLink>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {FEATURES.EXPERTS_ENABLED && (
               <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
+                to="/experts"
                 className={({ isActive }) =>
                   `px-3.5 py-1.5 text-sm whitespace-nowrap shrink-0 rounded-md hover:no-underline ${
                     isActive
@@ -294,9 +525,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   }`
                 }
               >
-                {item.label}
+                Experts
               </NavLink>
-            ))}
+            )}
           </nav>
         </div>
 
@@ -328,6 +559,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </form>
 
             <nav aria-label="Navigation mobile" className="flex flex-col gap-1">
+              {/* 1. Accueil */}
               <NavLink
                 to="/"
                 end
@@ -343,6 +575,22 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 Accueil
               </NavLink>
 
+              {/* 2. Actualité */}
+              <NavLink
+                to="/actualites"
+                onClick={() => setMobileMenuOpen(false)}
+                className={({ isActive }) =>
+                  `px-3 py-2 text-sm rounded-md hover:no-underline ${
+                    isActive
+                      ? 'bg-primary-subtle text-primary font-semibold'
+                      : 'text-foreground font-medium hover:bg-surface-secondary hover:text-primary'
+                  }`
+                }
+              >
+                Actualité
+              </NavLink>
+
+              {/* 3. Corpus */}
               <div>
                 <button
                   type="button"
@@ -354,7 +602,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       : 'text-foreground font-medium hover:bg-surface-secondary hover:text-primary'
                   }`}
                 >
-                  <span>Corpus juridique</span>
+                  <span>Corpus</span>
                   <ChevronDown
                     className={`w-4 h-4 transition-transform duration-200 ${mobileCorpusOpen ? 'rotate-180' : ''}`}
                     aria-hidden="true"
@@ -382,11 +630,49 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 )}
               </div>
 
-              {TRAILING_NAV.map((item) => (
+              {/* 4. Ressources */}
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={mobileResourcesOpen}
+                  onClick={() => setMobileResourcesOpen((open) => !open)}
+                  className={`w-full flex items-center justify-between px-3 py-2 text-sm rounded-md cursor-pointer ${
+                    isResourcesActive
+                      ? 'bg-primary-subtle text-primary font-semibold'
+                      : 'text-foreground font-medium hover:bg-surface-secondary hover:text-primary'
+                  }`}
+                >
+                  <span>Ressources</span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform duration-200 ${mobileResourcesOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {mobileResourcesOpen && (
+                  <div className="mt-1 ml-2 pl-2 border-l border-border flex flex-col gap-1">
+                    {RESSOURCES_DROPDOWN_ITEMS.map((item) => (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={({ isActive }) =>
+                          `px-3 py-1.5 text-sm rounded-md hover:no-underline ${
+                            isActive
+                              ? 'bg-primary-subtle text-primary font-semibold'
+                              : 'text-foreground hover:bg-surface-secondary hover:text-primary'
+                          }`
+                        }
+                      >
+                        {item.label}
+                      </NavLink>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {FEATURES.EXPERTS_ENABLED && (
                 <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
+                  to="/experts"
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
                     `px-3 py-2 text-sm rounded-md hover:no-underline ${
@@ -396,12 +682,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     }`
                   }
                 >
-                  {item.label}
+                  Experts
                 </NavLink>
-              ))}
+              )}
             </nav>
 
             <div className="pt-3 border-t border-border grid grid-cols-2 gap-1.5 text-xs text-muted-foreground">
+              <Link to="/abonnements" onClick={() => setMobileMenuOpen(false)} className="px-2.5 py-2 rounded-md font-semibold text-primary hover:bg-surface-secondary hover:no-underline">
+                Abonnements Pro
+              </Link>
+              <Link to="/notifications" onClick={() => setMobileMenuOpen(false)} className="px-2.5 py-2 rounded-md hover:bg-surface-secondary hover:text-primary hover:no-underline">
+                Notifications ({unreadNotificationsCount})
+              </Link>
               <Link to="/employeurs" onClick={() => setMobileMenuOpen(false)} className="px-2.5 py-2 rounded-md hover:bg-surface-secondary hover:text-primary hover:no-underline">
                 Employeurs & RH
               </Link>
@@ -421,9 +713,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 Glossaire
               </Link>
             </div>
+            <div className="pt-2">
+              <PWAInstallButton />
+            </div>
           </div>
         )}
       </header>
+
+      <OfflineIndicator />
 
       {/* Main Content */}
       <main id="contenu-principal" className="flex-1">
@@ -466,15 +763,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
             <div>
               <h3 className="font-sans text-xs uppercase tracking-[0.12em] font-semibold text-foreground mb-3">
-                Parcours et compréhension
+                Ressources et compréhension
               </h3>
               <ul className="space-y-2 text-sm text-muted-foreground">
+                <li><Link to="/revues" className="hover:text-primary hover:underline">Revues & Magazines PDF</Link></li>
+                <li><Link to="/modeles" className="hover:text-primary hover:underline">Modèles de documents RH</Link></li>
+                <li><Link to="/fiches-pratiques" className="hover:text-primary hover:underline">Fiches Pratiques & Guides</Link></li>
+                <li><Link to="/analyses" className="hover:text-primary hover:underline">Analyses & Doctrine sociale</Link></li>
+                {FEATURES.EXPERTS_ENABLED && (
+                  <li><Link to="/experts" className="hover:text-primary hover:underline">Annuaire d’experts & Rendez-vous</Link></li>
+                )}
+                <li><Link to="/abonnements" className="hover:text-primary hover:underline">Offres & Abonnements Socialeg Pro</Link></li>
                 <li><Link to="/employeurs" className="hover:text-primary hover:underline">Employeurs et professionnels RH</Link></li>
                 <li><Link to="/salaries" className="hover:text-primary hover:underline">Salariés et assurés sociaux</Link></li>
-                <li><Link to="/thematiques" className="hover:text-primary hover:underline">Encyclopédie thématique</Link></li>
-                <li><Link to="/ressources" className="hover:text-primary hover:underline">Guides et ressources pratiques</Link></li>
                 <li><Link to="/glossaire" className="hover:text-primary hover:underline">Glossaire juridique (A–Z)</Link></li>
-                <li><Link to="/recherche-avancee" className="hover:text-primary hover:underline">Recherche avancée</Link></li>
               </ul>
             </div>
 
@@ -498,11 +800,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
               © {new Date().getFullYear()} Socialeg — Bibliothèque numérique indépendante du droit social ivoirien. Seule la publication au Journal officiel de la République de Côte d’Ivoire (JORCI) fait foi.
             </p>
             <div className="flex flex-wrap items-center gap-4">
+              <Link to="/confidentialite" className="hover:text-primary hover:underline">
+                Confidentialité & Cookies (RGPD / ARTCI)
+              </Link>
+              <Link to="/cgu" className="hover:text-primary hover:underline">
+                CGU & Abonnements
+              </Link>
               <Link to="/methodologie#accessibilite" className="hover:text-primary hover:underline">
                 Accessibilité (WCAG 2.2 AA)
-              </Link>
-              <Link to="/a-propos#donnees-personnelles" className="hover:text-primary hover:underline">
-                Protection des données personnelles
               </Link>
               <Link to="/contact" className="hover:text-primary hover:underline">
                 Signaler une erreur
@@ -511,6 +816,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </footer>
+
+      <PrivacyConsentBanner />
     </div>
   );
 }

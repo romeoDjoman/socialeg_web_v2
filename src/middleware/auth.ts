@@ -4,7 +4,7 @@ import { count, eq } from 'drizzle-orm';
 import { adminAuth } from '../lib/firebase-admin.ts';
 import { db } from '../db/index.ts';
 import { users } from '../db/schema.ts';
-import type { UserRole } from '../types/legal';
+import type { SubscriptionPlanCode, SubscriptionStatus, UserProfile, UserRole } from '../types/legal';
 
 export const SUPER_ADMIN_EMAILS = new Set<string>([
   'cra.djoman@gmail.com',
@@ -26,10 +26,50 @@ export interface DbUserRecord {
   email: string;
   name: string;
   organization: string | null;
+  phone: string | null;
+  avatarUrl: string | null;
   profileType: string;
   role: UserRole;
+  subscriptionStatus: string;
+  subscriptionPlan: string | null;
+  subscriptionEndsAt: Date | null;
   emailVerified: boolean;
   isActive: boolean;
+}
+
+export function hasUserProAccess(dbUser?: DbUserRecord | null): boolean {
+  if (!dbUser || !dbUser.isActive) return false;
+  if (STAFF_ROLES.includes(dbUser.role)) return true;
+  if (dbUser.subscriptionStatus === 'ACTIVE') {
+    if (!dbUser.subscriptionEndsAt) return true;
+    return new Date(dbUser.subscriptionEndsAt).getTime() > Date.now();
+  }
+  return false;
+}
+
+export function serializeUserProfile(dbUser: DbUserRecord): UserProfile {
+  const pro = hasUserProAccess(dbUser);
+  const rawStatus = (dbUser.subscriptionStatus || 'FREE') as SubscriptionStatus;
+  const effectiveStatus: SubscriptionStatus =
+    rawStatus === 'ACTIVE' && dbUser.subscriptionEndsAt && new Date(dbUser.subscriptionEndsAt).getTime() <= Date.now()
+      ? 'FREE'
+      : rawStatus;
+
+  return {
+    id: dbUser.uid,
+    name: dbUser.name,
+    email: dbUser.email,
+    organization: dbUser.organization || undefined,
+    phone: dbUser.phone || undefined,
+    avatarUrl: dbUser.avatarUrl || undefined,
+    profileType: (dbUser.profileType || 'EMPLOYEUR_RH') as UserProfile['profileType'],
+    role: dbUser.role,
+    emailVerified: dbUser.emailVerified,
+    subscriptionStatus: effectiveStatus,
+    subscriptionPlan: (dbUser.subscriptionPlan || null) as SubscriptionPlanCode | null,
+    subscriptionEndsAt: dbUser.subscriptionEndsAt ? new Date(dbUser.subscriptionEndsAt).toISOString() : null,
+    hasProAccess: pro,
+  };
 }
 
 export interface AuthRequest extends Request {

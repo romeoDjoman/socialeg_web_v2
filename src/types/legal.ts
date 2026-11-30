@@ -22,7 +22,9 @@ export type DocumentCategory =
   | 'NORME_INTERNATIONALE'
   | 'THEMATIQUE'
   | 'ACTUALITE'
-  | 'RESSOURCE';
+  | 'RESSOURCE'
+  | 'ANALYSE'
+  | 'REVUE';
 
 export type LegalDomain =
   | 'DROIT_DU_TRAVAIL'
@@ -143,6 +145,7 @@ export interface LegalCode {
     label: string;
     description: string;
   }[];
+  accessLevel?: 'FREE' | 'FREEMIUM';
 }
 
 export interface LegalTextVersion {
@@ -190,6 +193,7 @@ export interface LegalDocument {
   versions: LegalTextVersion[];
   workflowStatus: EditorialWorkflowStatus;
   isDemoData?: boolean;
+  isPremium?: boolean;
 }
 
 export interface CourtDecision {
@@ -339,6 +343,8 @@ export interface PracticalResource {
   disclaimer: string;
   sections: { heading: string; items: string[] }[];
   relatedLinks: { label: string; path: string }[];
+  isPremium?: boolean;
+  downloadCount?: number;
 }
 
 export interface GlossaryEntry {
@@ -422,12 +428,128 @@ export interface AuditLogEntry {
   details: string;
 }
 
+export type SubscriptionPlanCode = 'PRO_MONTHLY' | 'PRO_ANNUAL' | 'ENTERPRISE_ANNUAL';
+export type SubscriptionStatus = 'FREE' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED';
+export type PaymentProvider = 'CINETPAY' | 'STRIPE' | 'ADMIN_GRANT';
+export type ReadingTheme = 'light' | 'sepia' | 'dark';
+
 export interface UserProfile {
   id: string;
   name: string;
   email: string;
   organization?: string;
+  phone?: string;
+  avatarUrl?: string;
   profileType: 'EMPLOYEUR_RH' | 'SALARIE_ASSURE' | 'JURISTE_AVOCAT' | 'ETUDIANT_CHERCHEUR';
   role: UserRole;
   emailVerified: boolean;
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionPlan?: SubscriptionPlanCode | null;
+  subscriptionEndsAt?: string | null;
+  hasProAccess: boolean;
+}
+
+export interface EditorialCategory {
+  id: string;
+  name: string;
+  slug: string;
+  colorCode: string;
+}
+
+export interface LegalExpert {
+  id: string;
+  slug: string;
+  fullName: string;
+  profession: string;
+  speciality: string;
+  bio: string;
+  avatarUrl?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  organization?: string | null;
+  availability?: string | null;
+  isActive: boolean;
+}
+
+export interface LegalAnalysis {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  categoryId: string;
+  expertId: string;
+  readingTimeMinutes: number;
+  viewCount: number;
+  isPremium: boolean;
+  status: 'DRAFT' | 'PUBLISHED';
+  publishedAt: string;
+}
+
+export interface LegalMagazine {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  issueNumber: string;
+  publishedDate: string;
+  coverImageUrl?: string | null;
+  pdfUrl?: string | null;
+  isPremium: boolean;
+  status: 'DRAFT' | 'PUBLISHED';
+  downloadCount: number;
+}
+
+export interface ExpertAppointment {
+  id: string;
+  userUid: string;
+  expertId: string;
+  expertName?: string;
+  requesterName: string;
+  requesterEmail: string;
+  requesterPhone?: string | null;
+  preferredDate: string;
+  subject: string;
+  notes?: string | null;
+  status: 'EN_ATTENTE' | 'CONFIRME' | 'TERMINE' | 'ANNULE';
+  createdAt: string;
+}
+
+export interface SubscriptionRecord {
+  id: string;
+  userUid: string;
+  plan: SubscriptionPlanCode;
+  billingCycle: 'MONTHLY' | 'ANNUAL';
+  status: SubscriptionStatus;
+  provider: PaymentProvider;
+  amount: number;
+  currency: string;
+  startDate: string;
+  endDate: string;
+  canceledAt?: string | null;
+  createdAt: string;
+}
+
+export interface PaymentRecord {
+  id: string;
+  userUid: string;
+  subscriptionId?: string | null;
+  transactionId: string;
+  amount: number;
+  currency: string;
+  status: 'PENDING' | 'COMPLETED' | 'FAILED' | 'REFUNDED';
+  provider: PaymentProvider;
+  paymentMethod?: string | null;
+  createdAt: string;
+}
+
+export interface AppNotification {
+  id: string;
+  userUid?: string | null;
+  title: string;
+  body: string;
+  category: 'ACTUALITE' | 'ANALYSE' | 'REVUE' | 'ABONNEMENT' | 'SYSTEME';
+  linkPath?: string | null;
+  isRead: boolean;
+  createdAt: string;
 }

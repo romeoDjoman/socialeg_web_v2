@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Printer } from 'lucide-react';
+import { BookOpen, Check, Copy, FileCheck2, FileText, Printer, Search } from 'lucide-react';
 import { Breadcrumbs } from '../components/LegalBadges';
+import { PremiumPaywall, ProBadge } from '../components/PremiumPaywall';
 import { formatFrenchDate } from '../lib/versionDiff';
 import { useApp } from '../context/AppContext';
 import type { PracticalResource } from '../types/legal';
@@ -10,41 +11,172 @@ const RESOURCE_KIND_LABELS: Record<PracticalResource['kind'], string> = {
   GUIDE_PRATIQUE: 'Guide pratique',
   FICHE_JURIDIQUE: 'Fiche juridique',
   FORMULAIRE_ADMINISTRATIF: 'Formulaire administratif',
-  MODELE_DOCUMENT: 'Modèle indicatif',
+  MODELE_DOCUMENT: 'Modèle de document',
   PROCEDURE_SOCIALE: 'Procédure sociale',
   CALENDRIER_OBLIGATIONS: 'Calendrier des obligations',
   REPERTOIRE_INSTITUTIONNEL: 'Répertoire institutionnel',
 };
 
-export function ResourcesPage() {
+const MODEL_KINDS: PracticalResource['kind'][] = ['MODELE_DOCUMENT', 'FORMULAIRE_ADMINISTRATIF'];
+
+export function isModelResource(kind: PracticalResource['kind']): boolean {
+  return MODEL_KINDS.includes(kind);
+}
+
+export function ResourcesSectionSwitcher({ active }: { active: 'revues' | 'modeles' | 'fiches' | 'all' }) {
+  const tabs = [
+    { id: 'revues', label: 'Revues', to: '/revues', icon: BookOpen },
+    { id: 'modeles', label: 'Modèles', to: '/modeles', icon: FileCheck2 },
+    { id: 'fiches', label: 'Fiches Pratiques', to: '/fiches-pratiques', icon: FileText },
+  ] as const;
+
+  return (
+    <div
+      role="navigation"
+      aria-label="Sections du menu Ressources"
+      className="flex flex-wrap items-center gap-2 mb-6"
+    >
+      {tabs.map((tab) => {
+        const Icon = tab.icon;
+        const isCurrent = active === tab.id;
+        return (
+          <Link
+            key={tab.id}
+            to={tab.to}
+            className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg hover:no-underline transition-colors ${
+              isCurrent
+                ? 'g-btn-primary'
+                : 'g-btn-tonal hover:text-primary'
+            }`}
+          >
+            <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{tab.label}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ResourcesPage({ section = 'all' }: { section?: 'all' | 'modeles' | 'fiches' }) {
   const { slug } = useParams<{ slug?: string }>();
-  const { resources } = useApp();
+  const { resources, magazines, hasProAccess } = useApp();
   const [audienceFilter, setAudienceFilter] = useState<'ALL' | 'EMPLOYEURS' | 'SALARIES' | 'TOUS'>('ALL');
+  const [kindFilter, setKindFilter] = useState<'ALL' | PracticalResource['kind']>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const modelResources = useMemo(
+    () => resources.filter((r) => isModelResource(r.kind)),
+    [resources]
+  );
+
+  const fichesResources = useMemo(
+    () => resources.filter((r) => !isModelResource(r.kind)),
+    [resources]
+  );
+
+  const scopedResources = useMemo(() => {
+    if (section === 'modeles') return modelResources;
+    if (section === 'fiches') return fichesResources;
+    return resources;
+  }, [section, modelResources, fichesResources, resources]);
 
   const filtered = useMemo(() => {
-    return resources.filter((r) => audienceFilter === 'ALL' || r.audience === audienceFilter);
-  }, [resources, audienceFilter]);
+    const q = searchQuery.trim().toLowerCase();
+    return scopedResources.filter((r) => {
+      if (audienceFilter !== 'ALL' && r.audience !== audienceFilter) return false;
+      if (kindFilter !== 'ALL' && r.kind !== kindFilter) return false;
+      if (q) {
+        const hay = `${r.title} ${r.summary} ${RESOURCE_KIND_LABELS[r.kind]}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [scopedResources, audienceFilter, kindFilter, searchQuery]);
+
+  const sectionMeta = useMemo(() => {
+    if (section === 'modeles') {
+      return {
+        label: 'Modèles',
+        basePath: '/modeles',
+        title: 'Modèles de documents & actes types RH',
+        subtitle:
+          'Contrats de travail (CDI, CDD), lettres disciplinaires, certificats de travail, reçus pour solde de tout compte et trames conformes au Code du travail ivoirien.',
+        emptyLabel: 'Aucun modèle de document ne correspond à vos filtres.',
+      };
+    }
+    if (section === 'fiches') {
+      return {
+        label: 'Fiches Pratiques',
+        basePath: '/fiches-pratiques',
+        title: 'Fiches Pratiques, guides & procédures sociales',
+        subtitle:
+          'Repères opérationnels sourcés pour les employeurs, responsables RH, salariés et assurés sociaux en République de Côte d’Ivoire.',
+        emptyLabel: 'Aucune fiche pratique ne correspond à vos filtres.',
+      };
+    }
+    return {
+      label: 'Ressources',
+      basePath: '/ressources',
+      title: 'Centre de Ressources',
+      subtitle:
+        'Accédez directement à nos Revues PDF, nos Modèles de documents RH et nos Fiches Pratiques sourcées sur le droit social ivoirien.',
+      emptyLabel: 'Aucune ressource ne correspond à vos filtres.',
+    };
+  }, [section]);
+
+  const handleCopyModel = async (resource: PracticalResource) => {
+    const lines = [
+      resource.title,
+      '='.repeat(Math.min(resource.title.length, 60)),
+      '',
+      ...resource.sections.flatMap((sec) => [sec.heading, ...sec.items.map((it) => `- ${it}`), '']),
+      `Source : Socialeg (${resource.disclaimer})`,
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopiedId(resource.id);
+      window.setTimeout(() => setCopiedId(null), 2500);
+    } catch {
+      // Ignore clipboard permission errors silently
+    }
+  };
 
   if (slug) {
     const resource = resources.find((r) => r.slug === slug);
     if (!resource) {
       return (
         <div className="max-w-4xl mx-auto px-4 py-12">
-          <Breadcrumbs items={[{ label: 'Accueil', to: '/' }, { label: 'Ressources pratiques', to: '/ressources' }, { label: 'Introuvable' }]} />
-          <h1 className="font-serif text-3xl font-semibold text-foreground">Ressource pratique introuvable</h1>
-          <Link to="/ressources" className="inline-block mt-5 text-sm font-medium text-primary hover:underline">
-            ← Retour aux ressources pratiques
+          <Breadcrumbs
+            items={[
+              { label: 'Accueil', to: '/' },
+              { label: 'Ressources', to: '/ressources' },
+              { label: sectionMeta.label, to: sectionMeta.basePath },
+              { label: 'Introuvable' },
+            ]}
+          />
+          <h1 className="font-serif text-3xl font-semibold text-foreground">Ressource introuvable</h1>
+          <Link to={sectionMeta.basePath} className="inline-block mt-5 text-sm font-medium text-primary hover:underline">
+            ← Retour à {sectionMeta.label}
           </Link>
         </div>
       );
     }
+
+    const resourceIsModel = isModelResource(resource.kind);
+    const parentSectionLabel = resourceIsModel ? 'Modèles' : 'Fiches Pratiques';
+    const parentSectionPath = resourceIsModel ? '/modeles' : '/fiches-pratiques';
+    const locked = Boolean(resource.isPremium && !hasProAccess);
+    const visibleSections = locked ? resource.sections.slice(0, 1) : resource.sections;
 
     return (
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Breadcrumbs
           items={[
             { label: 'Accueil', to: '/' },
-            { label: 'Ressources pratiques', to: '/ressources' },
+            { label: 'Ressources', to: '/ressources' },
+            { label: parentSectionLabel, to: parentSectionPath },
             { label: RESOURCE_KIND_LABELS[resource.kind] },
           ]}
         />
@@ -58,17 +190,39 @@ export function ResourcesPage() {
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">Mis à jour le {formatFrenchDate(resource.updatedAt)}</span>
+                <ProBadge isPremium={resource.isPremium} />
               </div>
               <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-foreground leading-tight">{resource.title}</h1>
             </div>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="g-btn-tonal inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Imprimer</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {resourceIsModel && !locked && (
+                <button
+                  type="button"
+                  onClick={() => handleCopyModel(resource)}
+                  className="g-btn-primary inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium cursor-pointer"
+                >
+                  {copiedId === resource.id ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Modèle copié</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Copier le modèle</span>
+                    </>
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="g-btn-tonal inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Imprimer</span>
+              </button>
+            </div>
           </header>
 
           <p className="mt-5 text-sm text-foreground leading-relaxed">{resource.summary}</p>
@@ -78,7 +232,7 @@ export function ResourcesPage() {
           </div>
 
           <div className="mt-8 space-y-6">
-            {resource.sections.map((sec, idx) => (
+            {visibleSections.map((sec, idx) => (
               <section key={idx} className="pt-5 first:pt-0 border-t first:border-t-0 border-border-subtle">
                 <h2 className="font-serif text-xl font-semibold text-foreground mb-3">{sec.heading}</h2>
                 <ul className="list-disc pl-5 space-y-2 text-sm text-foreground leading-relaxed">
@@ -88,6 +242,23 @@ export function ResourcesPage() {
                 </ul>
               </section>
             ))}
+            {locked && (
+              <div className="pt-4">
+                <PremiumPaywall
+                  contentKind={resourceIsModel ? 'Modèle de document Socialeg Pro' : 'Fiche pratique Socialeg Pro'}
+                  title={
+                    resourceIsModel
+                      ? 'Débloquez l’intégralité de ce modèle RH'
+                      : 'Débloquez l’intégralité de cette fiche pratique'
+                  }
+                  description={
+                    resourceIsModel
+                      ? 'Abonnez-vous à Socialeg Pro pour copier et utiliser l’ensemble de nos modèles de contrats, lettres et actes types conformes au Code du travail ivoirien.'
+                      : 'Les 20 fiches essentielles sont en libre accès. Abonnez-vous à Socialeg Pro pour consulter l’ensemble des fiches pratiques, guides et procédures sociales.'
+                  }
+                />
+              </div>
+            )}
           </div>
 
           <footer className="mt-8 pt-6 border-t border-border-subtle">
@@ -111,62 +282,196 @@ export function ResourcesPage() {
 
   return (
     <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-8">
-      <Breadcrumbs items={[{ label: 'Accueil', to: '/' }, { label: 'Ressources pratiques' }]} />
+      <Breadcrumbs
+        items={
+          section === 'all'
+            ? [{ label: 'Accueil', to: '/' }, { label: 'Ressources' }]
+            : [
+                { label: 'Accueil', to: '/' },
+                { label: 'Ressources', to: '/ressources' },
+                { label: sectionMeta.label },
+              ]
+        }
+      />
+
+      <ResourcesSectionSwitcher active={section} />
 
       <header className="pb-6 border-b border-border">
         <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
-          Guides pratiques, calendriers et modèles indicatifs
+          {sectionMeta.title}
         </h1>
         <p className="text-sm sm:text-base text-muted-foreground mt-2 max-w-3xl leading-relaxed">
-          Repères opérationnels sourcés pour les employeurs, services RH, salariés et assurés sociaux en République de Côte d’Ivoire.
+          {sectionMeta.subtitle}
         </p>
       </header>
 
-      <div className="mt-6 flex flex-wrap items-center gap-2 pb-1">
-        {[
-          { id: 'ALL', label: 'Toutes les ressources' },
-          { id: 'EMPLOYEURS', label: 'Employeurs & RH' },
-          { id: 'SALARIES', label: 'Salariés & assurés' },
-          { id: 'TOUS', label: 'Répertoires généraux' },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setAudienceFilter(tab.id as typeof audienceFilter)}
-            className={`px-3.5 py-1.5 text-sm rounded-md font-medium cursor-pointer ${
-              audienceFilter === tab.id
-                ? 'g-btn-primary'
-                : 'g-btn-tonal'
-            }`}
+      {/* Hub overview cards when on /ressources */}
+      {section === 'all' && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-6 mb-8">
+          <Link
+            to="/revues"
+            className="g-card-interactive p-6 flex flex-col justify-between hover:no-underline"
           >
-            {tab.label}
-          </button>
-        ))}
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="w-10 h-10 rounded-lg bg-primary-subtle text-primary flex items-center justify-center">
+                  <BookOpen className="w-5 h-5" aria-hidden="true" />
+                </span>
+                <span className="text-xs font-semibold text-primary tabular-nums">
+                  {magazines.length} numéros
+                </span>
+              </div>
+              <h2 className="font-serif text-xl font-semibold text-foreground">Revues</h2>
+              <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
+                Revues trimestrielles, hors-séries CNPS/paie et synthèses jurisprudentielles au format PDF officiel.
+              </p>
+            </div>
+            <span className="mt-4 text-xs font-semibold text-primary">Accéder aux Revues →</span>
+          </Link>
+
+          <Link
+            to="/modeles"
+            className="g-card-interactive p-6 flex flex-col justify-between hover:no-underline"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="w-10 h-10 rounded-lg bg-primary-subtle text-primary flex items-center justify-center">
+                  <FileCheck2 className="w-5 h-5" aria-hidden="true" />
+                </span>
+                <span className="text-xs font-semibold text-primary tabular-nums">
+                  {modelResources.length} modèles
+                </span>
+              </div>
+              <h2 className="font-serif text-xl font-semibold text-foreground">Modèles</h2>
+              <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
+                Contrats CDI/CDD, lettres de licenciement ou démission, demandes d’explication, certificats de travail et actes types.
+              </p>
+            </div>
+            <span className="mt-4 text-xs font-semibold text-primary">Accéder aux Modèles →</span>
+          </Link>
+
+          <Link
+            to="/fiches-pratiques"
+            className="g-card-interactive p-6 flex flex-col justify-between hover:no-underline"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="w-10 h-10 rounded-lg bg-primary-subtle text-primary flex items-center justify-center">
+                  <FileText className="w-5 h-5" aria-hidden="true" />
+                </span>
+                <span className="text-xs font-semibold text-primary tabular-nums">
+                  {fichesResources.length} fiches
+                </span>
+              </div>
+              <h2 className="font-serif text-xl font-semibold text-foreground">Fiches Pratiques</h2>
+              <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
+                Fiches juridiques, guides opérationnels et procédures sociales détaillées pour employeurs et salariés.
+              </p>
+            </div>
+            <span className="mt-4 text-xs font-semibold text-primary">Accéder aux Fiches Pratiques →</span>
+          </Link>
+        </div>
+      )}
+
+      {/* Search + Filters */}
+      <div className="mt-6 flex flex-col md:flex-row gap-3 md:items-center justify-between">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={
+              section === 'modeles'
+                ? 'Rechercher un modèle (ex. CDI, certificat, démission)…'
+                : 'Rechercher une fiche pratique (ex. CNPS, faute, congé)…'
+            }
+            className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-border bg-surface text-foreground placeholder:text-muted-foreground"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { id: 'ALL', label: 'Tous publics' },
+            { id: 'EMPLOYEURS', label: 'Employeurs & RH' },
+            { id: 'SALARIES', label: 'Salariés & assurés' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setAudienceFilter(tab.id as typeof audienceFilter)}
+              className={`px-3.5 py-1.5 text-xs sm:text-sm rounded-md font-medium cursor-pointer ${
+                audienceFilter === tab.id ? 'g-btn-primary' : 'g-btn-tonal'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-6">
-        {filtered.map((res) => (
-          <article key={res.id} className="g-card-interactive group p-6 flex flex-col justify-between">
-            <div>
-              <p className="text-xs uppercase tracking-wider font-semibold text-primary mb-2">
-                {RESOURCE_KIND_LABELS[res.kind]}
-              </p>
-              <h2 className="font-serif text-xl font-semibold text-foreground group-hover:text-primary transition-colors">
-                <Link to={`/ressources/${res.slug}`} className="hover:text-primary hover:underline">
-                  {res.title}
-                </Link>
-              </h2>
-              <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{res.summary}</p>
-            </div>
-            <div className="mt-5 pt-3.5 border-t border-border-subtle flex items-center justify-between text-xs text-muted-foreground">
-              <span className="tabular-nums">Mis à jour le {formatFrenchDate(res.updatedAt)}</span>
-              <Link to={`/ressources/${res.slug}`} className="text-primary font-medium hover:underline">
-                Consulter la ressource →
-              </Link>
-            </div>
-          </article>
-        ))}
-      </div>
+      {/* Sub-kind filter for Fiches Pratiques */}
+      {section === 'fiches' && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {[
+            { id: 'ALL', label: `Toutes (${fichesResources.length})` },
+            { id: 'FICHE_JURIDIQUE', label: 'Fiches juridiques' },
+            { id: 'GUIDE_PRATIQUE', label: 'Guides pratiques' },
+            { id: 'PROCEDURE_SOCIALE', label: 'Procédures sociales' },
+          ].map((sub) => (
+            <button
+              key={sub.id}
+              type="button"
+              onClick={() => setKindFilter(sub.id as typeof kindFilter)}
+              className={`px-3 py-1 text-xs rounded-md font-medium cursor-pointer border transition-colors ${
+                kindFilter === sub.id
+                  ? 'bg-primary-subtle text-primary border-primary/30 font-semibold'
+                  : 'bg-surface border-border text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {sub.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {filtered.length === 0 ? (
+        <div className="mt-6 g-card p-10 text-center text-sm text-muted-foreground">
+          {sectionMeta.emptyLabel}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-6">
+          {filtered.map((res) => {
+            const detailPath = isModelResource(res.kind)
+              ? `/modeles/${res.slug}`
+              : `/fiches-pratiques/${res.slug}`;
+            return (
+              <article key={res.id} className="g-card-interactive group p-6 flex flex-col justify-between">
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <p className="text-xs uppercase tracking-wider font-semibold text-primary">
+                      {RESOURCE_KIND_LABELS[res.kind]}
+                    </p>
+                    <ProBadge isPremium={res.isPremium} />
+                  </div>
+                  <h2 className="font-serif text-xl font-semibold text-foreground group-hover:text-primary transition-colors">
+                    <Link to={detailPath} className="hover:text-primary hover:underline">
+                      {res.title}
+                    </Link>
+                  </h2>
+                  <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{res.summary}</p>
+                </div>
+                <div className="mt-5 pt-3.5 border-t border-border-subtle flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="tabular-nums">Mis à jour le {formatFrenchDate(res.updatedAt)}</span>
+                  <Link to={detailPath} className="text-primary font-medium hover:underline">
+                    {isModelResource(res.kind) ? 'Consulter le modèle →' : 'Consulter la fiche →'}
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       <section className="mt-10 g-card p-6 sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">
@@ -197,7 +502,7 @@ export function ProfilePathPage({ profile }: { profile: 'employeurs' | 'salaries
       desc: 'Choisir entre CDI et CDD (plafond 2 ans et quota 1/3), rédiger la période d’essai et accomplir la déclaration d’embauche CNPS.',
       iconTone: 'g-icon-emerald',
       links: [
-        { label: 'Guide pratique : étapes de l’embauche', path: '/ressources/guide-pratique-embauche-salarie-cote-divoire' },
+        { label: 'Fiche pratique : conclusion du contrat de travail', path: '/ressources/conclusion-contrat-regles-generales' },
         { label: 'Dossier : Contrat de travail (CDD/CDI)', path: '/thematiques/contrat-de-travail-cdd-cdi' },
         { label: 'Code du travail, Art. 14.1 & 15.1', path: '/codes/code-du-travail/articles/ct-art-15-1' },
       ],
@@ -207,9 +512,9 @@ export function ProfilePathPage({ profile }: { profile: 'employeurs' | 'salaries
       desc: 'Appliquer le SMIG de 75 000 FCFA, la prime d’ancienneté conventionnelle, les cotisations IPS-CNPS, la CMU et le dépôt annuel DISA.',
       iconTone: 'g-icon-sapphire',
       links: [
-        { label: 'Calendrier annuel des obligations sociales', path: '/ressources/calendrier-obligations-sociales-employeur' },
+        { label: 'Affiliation CNPS et obligations de l’employeur', path: '/ressources/obligation-affiliation-cnps-sanctions' },
         { label: 'Dossier : Cotisations sociales CNPS', path: '/thematiques/cotisations-sociales-cnps' },
-        { label: 'Décret n° 2022-988 (SMIG 75 000 FCFA)', path: '/textes/decret-2022-988-smig' },
+        { label: 'Décret n° 2013-791 relatif au SMIG', path: '/textes/decret-n-2013-791-smig' },
       ],
     },
     {
@@ -218,7 +523,7 @@ export function ProfilePathPage({ profile }: { profile: 'employeurs' | 'salaries
       iconTone: 'g-icon-amber',
       links: [
         { label: 'Dossier : Licenciement économique et rupture', path: '/thematiques/licenciement-motif-economique' },
-        { label: 'Modèle indicatif : Certificat de travail (Art. 18.18)', path: '/ressources/modele-indicatif-certificat-de-travail' },
+        { label: 'Décret n° 2017-210 (Indemnités de licenciement et de retraite)', path: '/textes/decret-2017-210-indemnite-licenciement-retraite' },
         { label: 'Décret n° 96-201 (Indemnité de licenciement)', path: '/textes/decret-96-201-indemnite-licenciement' },
       ],
     },
@@ -250,7 +555,7 @@ export function ProfilePathPage({ profile }: { profile: 'employeurs' | 'salaries
       desc: 'Contrôler le motif écrit, le préavis, le solde de tout compte, le certificat de travail et le relevé nominatif CNPS ; saisir l’Inspection du travail.',
       iconTone: 'g-icon-amber',
       links: [
-        { label: 'Fiche salarié : vérifier ses droits en cas de licenciement', path: '/ressources/guide-salarie-verifier-droits-licenciement' },
+        { label: 'Fiche pratique : les différentes fautes en droit du travail', path: '/ressources/differentes-fautes-droit-travail' },
         { label: 'Code du travail, Art. 81.2 (Inspection et Tribunal du travail)', path: '/codes/code-du-travail/articles/ct-art-81-2' },
         { label: 'Jurisprudence : Contrôle du motif légitime', path: '/jurisprudence/controle-motif-legitime-licenciement-ci' },
       ],
@@ -262,7 +567,7 @@ export function ProfilePathPage({ profile }: { profile: 'employeurs' | 'salaries
       links: [
         { label: 'Dossier : Congé de maternité et égalité', path: '/thematiques/protection-maternite-egalite' },
         { label: 'Dossier : Accidents du travail et de trajet', path: '/thematiques/accidents-travail-maladies-pro' },
-        { label: 'Loi n° 2014-131 instituant la CMU', path: '/textes/loi-2014-131-cmu' },
+        { label: 'Décret n° 2013-554 (Liste des maladies professionnelles)', path: '/textes/decret-2013-554-maladies-professionnelles' },
       ],
     },
     {
@@ -272,7 +577,7 @@ export function ProfilePathPage({ profile }: { profile: 'employeurs' | 'salaries
       links: [
         { label: 'Dossier : Retraite CNPS et pension de réversion', path: '/thematiques/retraite-assurance-vieillesse' },
         { label: 'Code de prévoyance sociale, Art. 147', path: '/codes/code-de-prevoyance-sociale/articles/cps-art-147' },
-        { label: 'Décret n° 2019-637 (RSTI)', path: '/textes/decret-2019-637-rsti' },
+        { label: 'Fiche pratique : pension de retraite CNPS', path: '/ressources/pension-retraite' },
       ],
     },
   ];

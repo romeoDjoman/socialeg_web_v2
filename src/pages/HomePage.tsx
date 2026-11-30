@@ -216,10 +216,10 @@ export function HomePage() {
               </p>
               <ul className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-foreground">
                 {[
-                  { label: 'Embaucher un salarié', to: '/ressources/guide-pratique-embauche-salarie-cote-divoire' },
+                  { label: 'Embaucher un salarié', to: '/ressources/conclusion-contrat-regles-generales' },
                   { label: 'Gérer un contrat', to: '/thematiques/contrat-de-travail-cdd-cdi' },
                   { label: 'Déclarations CNPS', to: '/thematiques/cotisations-sociales-cnps' },
-                  { label: 'Calendrier & DISA', to: '/ressources/calendrier-obligations-sociales-employeur' },
+                  { label: 'Affiliation CNPS & sanctions', to: '/ressources/obligation-affiliation-cnps-sanctions' },
                   { label: 'Rupture de contrat', to: '/thematiques/licenciement-motif-economique' },
                   { label: 'Délégués & syndicats', to: '/thematiques/representation-personnel-syndicats' },
                 ].map((item) => (
@@ -259,7 +259,7 @@ export function HomePage() {
                   { label: 'Comprendre son contrat', to: '/thematiques/contrat-de-travail-cdd-cdi' },
                   { label: 'SMIG et bulletin de paie', to: '/thematiques/salaire-minimum-smig' },
                   { label: 'Droits aux congés', to: '/thematiques/duree-travail-conges-payes' },
-                  { label: 'En cas de licenciement', to: '/ressources/guide-salarie-verifier-droits-licenciement' },
+                  { label: 'Fautes et rupture', to: '/ressources/differentes-fautes-droit-travail' },
                   { label: 'Maternité & CNPS', to: '/thematiques/protection-maternite-egalite' },
                   { label: 'Préparer sa retraite', to: '/thematiques/retraite-assurance-vieillesse' },
                 ].map((item) => (
