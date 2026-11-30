@@ -3,37 +3,41 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, ChevronRight, Search } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { formatFrenchDate } from '../lib/versionDiff';
+import { EDITORIAL_MEDIA } from '../lib/editorialMedia';
+import { HeroNewsCarousel } from '../components/HeroNewsCarousel';
 
-const CORPUS_ENTRIES = [
+const PRIMARY_CODES_CONFIG = [
   {
+    index: '01',
+    slug: 'code-du-travail',
+    monograph: 'CT · 2015',
+    citation: 'Loi n° 2015-532',
     title: 'Code du travail',
-    description: 'Relations individuelles et collectives de travail, contrats, rémunération et ruptures.',
+    description:
+      'Relations individuelles et collectives de travail, contrats (CDI, CDD, essai), rémunération, durée du travail et ruptures.',
     to: '/codes/code-du-travail',
+    image: EDITORIAL_MEDIA.codeTravail,
+    quickLinks: [
+      { label: 'Art. 14.1 Contrat', to: '/codes/code-du-travail/articles/ct-art-14-1' },
+      { label: 'Art. 15.4 CDD', to: '/codes/code-du-travail/articles/ct-art-15-4' },
+      { label: 'Art. 18.3 Rupture', to: '/codes/code-du-travail/articles/ct-art-18-3' },
+    ],
   },
   {
+    index: '02',
+    slug: 'code-de-prevoyance-sociale',
+    monograph: 'CPS · 1999',
+    citation: 'Loi n° 99-477',
     title: 'Code de prévoyance sociale',
-    description: 'Cotisations CNPS, prestations familiales, risques professionnels et retraite.',
+    description:
+      'Affiliation et cotisations IPS-CNPS, prestations familiales, accidents du travail, maladies professionnelles et assurance vieillesse.',
     to: '/codes/code-de-prevoyance-sociale',
-  },
-  {
-    title: 'Lois et règlements',
-    description: 'Textes législatifs et réglementaires applicables en Côte d’Ivoire.',
-    to: '/lois-reglements',
-  },
-  {
-    title: 'Jurisprudence sociale',
-    description: 'Décisions anonymisées et grandes orientations des juridictions sociales.',
-    to: '/jurisprudence',
-  },
-  {
-    title: 'Conventions collectives',
-    description: 'Convention collective interprofessionnelle et accords de branche.',
-    to: '/conventions-collectives',
-  },
-  {
-    title: 'Normes internationales',
-    description: 'Conventions de l’OIT et instruments applicables ratifiés par la Côte d’Ivoire.',
-    to: '/normes-internationales',
+    image: EDITORIAL_MEDIA.loisReglements,
+    quickLinks: [
+      { label: 'Art. 23 Cotisations', to: '/codes/code-de-prevoyance-sociale/articles/cps-art-23' },
+      { label: 'Art. 147 Retraite', to: '/codes/code-de-prevoyance-sociale/articles/cps-art-147' },
+      { label: 'Dossier CNPS', to: '/thematiques/cotisations-sociales-cnps' },
+    ],
   },
 ];
 
@@ -54,10 +58,48 @@ const NEWS_STAGE_LABELS: Record<string, string> = {
 };
 
 export function HomePage() {
-  const { news, topics } = useApp();
+  const { codes, publishedDocuments, decisions, agreements, instruments, news, topics } = useApp();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [docType, setDocType] = useState('TOUS');
+  const [failedCorpusImgs, setFailedCorpusImgs] = useState<Record<string, boolean>>({});
+
+  const totalCodeArticles = codes.reduce((sum, c) => sum + c.articles.length, 0);
+
+  const secondarySources = [
+    {
+      index: '03',
+      title: 'Lois et règlements',
+      meta: `JORCI · ${publishedDocuments.length || 44} textes consolidés`,
+      description: 'Lois, ordonnances, décrets et arrêtés d’application en vigueur en Côte d’Ivoire.',
+      to: '/lois-reglements',
+      image: EDITORIAL_MEDIA.loisReglements,
+    },
+    {
+      index: '04',
+      title: 'Jurisprudence sociale',
+      meta: `Cour de cassation & Tribunaux · ${decisions.length} décisions`,
+      description: 'Arrêts de principe, décisions anonymisées et grandes orientations des juridictions sociales.',
+      to: '/jurisprudence',
+      image: EDITORIAL_MEDIA.jurisprudence,
+    },
+    {
+      index: '05',
+      title: 'Conventions collectives',
+      meta: `CCI 1977 & branches · ${agreements.length} conventions`,
+      description: 'Convention collective interprofessionnelle du 19 juillet 1977 et accords sectoriels.',
+      to: '/conventions-collectives',
+      image: EDITORIAL_MEDIA.codeTravail,
+    },
+    {
+      index: '06',
+      title: 'Normes internationales',
+      meta: `OIT & traités · ${instruments.length} instruments ratifiés`,
+      description: 'Conventions fondamentales de l’OIT et engagements internationaux applicables en droit interne.',
+      to: '/normes-internationales',
+      image: EDITORIAL_MEDIA.normesInternationales,
+    },
+  ];
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,137 +111,300 @@ export function HomePage() {
 
   return (
     <div>
-      {/* Institutional Editorial Hero on #F5F6F3 */}
-      <section className="bg-surface-secondary border-b border-border">
-        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-12 sm:py-16">
-          <div className="max-w-3xl">
-            <h1 className="font-serif text-4xl sm:text-[50px] leading-[1.1] font-semibold tracking-tight text-foreground">
-              Accédez au droit social ivoirien
-            </h1>
-            <p className="text-base sm:text-lg text-muted-foreground leading-relaxed mt-4 max-w-2xl">
-              Recherchez les textes, articles, conventions et décisions qui encadrent les relations de travail et la prévoyance sociale en République de Côte d’Ivoire.
-            </p>
-          </div>
+      {/* Institutional Editorial Hero — Same Vertical Dimension, 2-Column Split with Dynamic News Carousel */}
+      <section className="bg-surface-secondary border-b border-border-subtle shadow-none">
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-10 sm:py-14">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-stretch">
+            {/* Left Column: Title, Search & Quick Examples */}
+            <div className="lg:col-span-7 flex flex-col justify-center">
+              <h1 className="font-serif text-3xl sm:text-[42px] leading-[1.1] font-semibold tracking-tight text-foreground [text-wrap:balance]">
+                Accédez au droit social ivoirien
+              </h1>
+              <p className="text-sm sm:text-base text-muted-foreground leading-relaxed mt-3.5 max-w-xl">
+                Recherchez les textes, articles, conventions et décisions qui encadrent les relations de travail et la prévoyance sociale en République de Côte d’Ivoire.
+              </p>
 
-          <form
-            onSubmit={handleSearch}
-            role="search"
-            aria-label="Recherche documentaire principale"
-            className="g-search-surface max-w-4xl mt-7 flex flex-col sm:flex-row sm:items-center rounded-xl overflow-hidden p-1.5"
-          >
-            <div className="relative sm:w-48 border-b sm:border-b-0 sm:border-r border-border">
-              <label htmlFor="home-doc-type" className="sr-only">
-                Type de document
-              </label>
-              <select
-                id="home-doc-type"
-                value={docType}
-                onChange={(e) => setDocType(e.target.value)}
-                className="w-full h-11 pl-3.5 pr-8 text-sm font-medium text-foreground bg-transparent appearance-none cursor-pointer border-0 focus:shadow-none focus:border-transparent"
+              <form
+                onSubmit={handleSearch}
+                role="search"
+                aria-label="Recherche documentaire principale"
+                className="bg-surface border border-border focus-within:border-brand-blue mt-6 flex flex-col sm:flex-row sm:items-center rounded-xl overflow-hidden p-1.5 transition-colors"
               >
-                <option value="TOUS">Tous les documents</option>
-                <option value="CODE">Codes et articles</option>
-                <option value="LOI">Lois</option>
-                <option value="ORDONNANCE">Ordonnances</option>
-                <option value="DECRET">Décrets</option>
-                <option value="JURISPRUDENCE">Jurisprudence</option>
-                <option value="CONVENTION_COLLECTIVE">Conventions collectives</option>
-                <option value="NORME_INTERNATIONALE">Normes internationales</option>
-                <option value="THEMATIQUE">Encyclopédie thématique</option>
-              </select>
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs"
-              >
-                ▾
-              </span>
-            </div>
+                <div className="relative sm:w-44 border-b sm:border-b-0 sm:border-r border-border-subtle">
+                  <label htmlFor="home-doc-type" className="sr-only">
+                    Type de document
+                  </label>
+                  <select
+                    id="home-doc-type"
+                    value={docType}
+                    onChange={(e) => setDocType(e.target.value)}
+                    className="w-full h-10 pl-3 pr-7 text-sm font-medium text-foreground bg-transparent appearance-none cursor-pointer border-0 focus:shadow-none focus:border-transparent"
+                  >
+                    <option value="TOUS">Tous les documents</option>
+                    <option value="CODE">Codes et articles</option>
+                    <option value="LOI">Lois</option>
+                    <option value="ORDONNANCE">Ordonnances</option>
+                    <option value="DECRET">Décrets</option>
+                    <option value="JURISPRUDENCE">Jurisprudence</option>
+                    <option value="CONVENTION_COLLECTIVE">Conventions collectives</option>
+                    <option value="NORME_INTERNATIONALE">Normes internationales</option>
+                    <option value="THEMATIQUE">Encyclopédie thématique</option>
+                  </select>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-xs"
+                  >
+                    ▾
+                  </span>
+                </div>
 
-            <div className="flex-1 flex items-center pl-3">
-              <label htmlFor="home-search-input" className="sr-only">
-                Mot-clé, numéro d’article ou référence juridique
-              </label>
-              <input
-                id="home-search-input"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Mot-clé, numéro d’article (ex. Art. 18.9), référence de loi…"
-                className="w-full h-11 px-2 text-base text-foreground placeholder:text-muted-foreground bg-transparent border-0 focus:shadow-none focus:border-transparent"
-              />
-            </div>
+                <div className="flex-1 flex items-center pl-2.5">
+                  <label htmlFor="home-search-input" className="sr-only">
+                    Mot-clé, numéro d’article ou référence juridique
+                  </label>
+                  <input
+                    id="home-search-input"
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Mot-clé, article (ex. Art. 18.9), loi…"
+                    className="w-full h-10 px-2 text-sm sm:text-base text-foreground placeholder:text-muted-foreground bg-transparent border-0 focus:shadow-none focus:border-transparent"
+                  />
+                </div>
 
-            <button
-              type="submit"
-              className="g-btn-primary h-10 sm:h-11 px-6 text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Search className="w-4 h-4 sm:hidden" aria-hidden="true" />
-              <span>Rechercher</span>
-            </button>
-          </form>
-
-          {/* Search Examples & Utility Links */}
-          <div className="max-w-4xl mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <span className="font-medium text-muted-foreground">Exemples :</span>
-              {QUICK_EXAMPLES.map((term) => (
-                <Link
-                  key={term}
-                  to={`/recherche?q=${encodeURIComponent(term)}`}
-                  className="text-foreground hover:text-primary hover:underline"
+                <button
+                  type="submit"
+                  className="g-btn-primary h-10 px-5 text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  {term}
-                </Link>
-              ))}
+                  <Search className="w-4 h-4 sm:hidden" aria-hidden="true" />
+                  <span>Rechercher</span>
+                </button>
+              </form>
+
+              {/* Search Examples & Utility Links */}
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span className="font-medium text-muted-foreground">Exemples :</span>
+                  {QUICK_EXAMPLES.slice(0, 5).map((term) => (
+                    <Link
+                      key={term}
+                      to={`/recherche?q=${encodeURIComponent(term)}`}
+                      className="text-foreground hover:text-brand-blue hover:underline"
+                    >
+                      {term}
+                    </Link>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <Link
+                    to="/recherche-avancee"
+                    className="text-brand-blue font-medium hover:underline whitespace-nowrap"
+                  >
+                    Recherche avancée
+                  </Link>
+                  <span aria-hidden="true" className="text-border">·</span>
+                  <Link
+                    to="/aide"
+                    className="text-muted-foreground hover:text-brand-blue hover:underline whitespace-nowrap"
+                  >
+                    Aide
+                  </Link>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center gap-3">
-              <Link
-                to="/recherche-avancee"
-                className="text-brand-blue font-medium hover:underline whitespace-nowrap"
-              >
-                Recherche avancée
-              </Link>
-              <span aria-hidden="true" className="text-border">|</span>
-              <Link
-                to="/aide"
-                className="text-muted-foreground hover:text-brand-blue hover:underline whitespace-nowrap"
-              >
-                Aide à la recherche
-              </Link>
+
+            {/* Right Column: Dynamic Informative News Carousel */}
+            <div className="lg:col-span-5 flex">
+              <HeroNewsCarousel news={news} />
             </div>
           </div>
         </div>
       </section>
 
-      {/* Editorial Corpus Directory — 2-Column Structured Presentation */}
+      {/* Authoritative Legislative Corpus Directory — 2-Tier Legal Architecture, Flat Shadow-Free Google Hairlines */}
       <section className="max-w-[1160px] mx-auto px-4 sm:px-6 pt-12 pb-10" aria-labelledby="heading-corpus">
-        <div className="pb-3 border-b border-primary">
-          <h2 id="heading-corpus" className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
-            Les corpus juridiques
-          </h2>
+        <div className="pb-5 border-b border-border-subtle flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <h2 id="heading-corpus" className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
+              Les corpus juridiques
+            </h2>
+            <p className="text-sm text-muted-foreground mt-1.5 max-w-2xl">
+              Sources normatives consolidées, référencées au Journal officiel (JORCI) et structurées pour la consultation juridique.
+            </p>
+          </div>
+          <div className="flex items-center gap-4 text-xs text-muted-foreground tabular-nums shrink-0">
+            <span>{totalCodeArticles || 562} articles codifiés</span>
+            <span aria-hidden="true" className="text-border">·</span>
+            <Link
+              to="/codes"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-blue hover:underline whitespace-nowrap"
+            >
+              <span>Tous les codes</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 mt-2">
-          {CORPUS_ENTRIES.map((entry) => (
-            <Link
-              key={entry.to}
-              to={entry.to}
-              className="group flex items-center justify-between gap-4 py-5 px-3 -mx-3 border-b border-border rounded-lg hover:bg-surface-secondary hover:no-underline transition-colors"
-            >
-              <div>
-                <h3 className="font-sans text-lg font-semibold text-foreground group-hover:text-brand-blue transition-colors">
-                  {entry.title}
-                </h3>
-                <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-                  {entry.description}
-                </p>
-              </div>
-              <ArrowRight
-                className="w-5 h-5 text-brand-blue shrink-0 group-hover:translate-x-1 transition-transform duration-200"
-                aria-hidden="true"
-              />
-            </Link>
-          ))}
+        {/* Tier 1: Les 2 Codes Fondamentaux (Codex Monograph Panels — Horizontal Legislative Layout) */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-px bg-border-subtle border-b border-border-subtle">
+          {PRIMARY_CODES_CONFIG.map((item) => {
+            const liveCode = codes.find((c) => c.slug === item.slug);
+            const articleCount = liveCode?.articles.length || (item.slug === 'code-du-travail' ? 383 : 179);
+            const imgFailed = Boolean(failedCorpusImgs[item.to]);
+
+            return (
+              <article
+                key={item.to}
+                className="group bg-surface hover:bg-surface-secondary/60 transition-colors p-6 sm:p-7 flex flex-col justify-between shadow-none"
+              >
+                <div className="flex items-start gap-5">
+                  {/* Compact Vertical Legal Codex Cover Thumbnail */}
+                  <Link
+                    to={item.to}
+                    aria-label={`Ouvrir ${item.title}`}
+                    className="relative w-20 h-24 sm:w-24 sm:h-28 rounded-xl overflow-hidden shrink-0 bg-primary border border-border-subtle hover:no-underline"
+                  >
+                    {!imgFailed ? (
+                      <img
+                        src={item.image}
+                        alt=""
+                        aria-hidden="true"
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedCorpusImgs((prev) => ({ ...prev, [item.to]: true }))
+                        }
+                        className="w-full h-full object-cover saturate-[0.72] brightness-[0.88] group-hover:scale-[1.04] transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-[#0D1627] to-[#1C2B47]" />
+                    )}
+                    <div
+                      className="absolute inset-0 bg-gradient-to-t from-[#0D1627]/92 via-[#0D1627]/35 to-transparent"
+                      aria-hidden="true"
+                    />
+                    <span className="absolute top-2 left-2 font-mono text-[10px] font-medium text-white/80 tabular-nums">
+                      {item.index}
+                    </span>
+                    <span className="absolute bottom-2 left-2 right-2 font-mono text-[10px] font-semibold tracking-wider text-white uppercase leading-tight">
+                      {item.monograph}
+                    </span>
+                  </Link>
+
+                  {/* Statutory Metadata & Title */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                      <span className="font-mono text-foreground/80">{item.citation}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{articleCount} articles</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-status-success font-medium">Libre accès</span>
+                    </div>
+
+                    <h3 className="font-serif text-xl sm:text-2xl font-semibold text-foreground mt-1.5 leading-snug">
+                      <Link
+                        to={item.to}
+                        className="hover:text-brand-blue hover:no-underline transition-colors"
+                      >
+                        {item.title}
+                      </Link>
+                    </h3>
+
+                    <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Direct Statutory Entry Points + Primary Link */}
+                <div className="mt-5 pt-3.5 border-t border-border-subtle flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                    <span className="text-muted-foreground">Accès direct :</span>
+                    {item.quickLinks.map((ql, qIdx) => (
+                      <React.Fragment key={ql.to}>
+                        {qIdx > 0 && (
+                          <span aria-hidden="true" className="text-border">·</span>
+                        )}
+                        <Link
+                          to={ql.to}
+                          className="text-foreground font-medium hover:text-brand-blue hover:underline whitespace-nowrap"
+                        >
+                          {ql.label}
+                        </Link>
+                      </React.Fragment>
+                    ))}
+                  </div>
+
+                  <Link
+                    to={item.to}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-blue hover:underline whitespace-nowrap shrink-0"
+                  >
+                    <span>Ouvrir le code</span>
+                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {/* Tier 2: Sources Législatives, Jurisprudentielles, Conventionnelles & Internationales (2x2 Legal Index Rows) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-border-subtle border-b border-border-subtle">
+          {secondarySources.map((source) => {
+            const imgFailed = Boolean(failedCorpusImgs[source.to]);
+            return (
+              <Link
+                key={source.to}
+                to={source.to}
+                className="group flex items-start gap-4 p-5 sm:p-6 bg-surface shadow-none hover:bg-surface-secondary/65 hover:no-underline transition-colors"
+              >
+                {/* Compact Square Archival Thumbnail (Understated & Legal) */}
+                <div className="relative w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-xl overflow-hidden shrink-0 bg-primary border border-border-subtle">
+                  {!imgFailed ? (
+                    <img
+                      src={source.image}
+                      alt=""
+                      aria-hidden="true"
+                      referrerPolicy="no-referrer"
+                      onError={() =>
+                        setFailedCorpusImgs((prev) => ({ ...prev, [source.to]: true }))
+                      }
+                      className="w-full h-full object-cover saturate-[0.68] brightness-[0.9] group-hover:scale-[1.05] transition-transform duration-300"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-surface-secondary" />
+                  )}
+                  <div
+                    className="absolute inset-0 bg-gradient-to-t from-[#0D1627]/80 via-[#0D1627]/20 to-transparent"
+                    aria-hidden="true"
+                  />
+                  <span className="absolute bottom-1.5 left-2 font-mono text-[10px] font-semibold text-white/95 tabular-nums">
+                    {source.index}
+                  </span>
+                </div>
+
+                {/* Legislative Entry Copy */}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground tabular-nums truncate">
+                        {source.meta}
+                      </p>
+                      <h3 className="font-serif text-lg sm:text-[19px] font-semibold text-foreground group-hover:text-brand-blue transition-colors mt-0.5 leading-snug">
+                        {source.title}
+                      </h3>
+                    </div>
+                    <ArrowRight
+                      className="w-4 h-4 text-brand-blue shrink-0 mt-1 group-hover:translate-x-1 transition-transform duration-200"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed line-clamp-2">
+                    {source.description}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </section>
 

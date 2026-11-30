@@ -1,25 +1,93 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, ChevronDown, Crown, Menu, Moon, Search, Sun, User, X } from 'lucide-react';
+import { ArrowRight, Bell, ChevronDown, Crown, Menu, Moon, Search, Sun, User, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { OfflineIndicator, PrivacyConsentBanner, PWAInstallButton } from './PWAComponents';
-
 import { FEATURES } from '../config/features';
+import { EDITORIAL_MEDIA } from '../lib/editorialMedia';
 
-const CORPUS_DROPDOWN_ITEMS = [
-  { label: 'Codes', to: '/codes', description: 'Code du travail & Code de prévoyance sociale' },
-  { label: 'Lois et règlements', to: '/lois-reglements', description: 'Lois, ordonnances, décrets et arrêtés' },
-  { label: 'Jurisprudence', to: '/jurisprudence', description: 'Décisions des juridictions sociales' },
-  { label: 'Conventions collectives', to: '/conventions-collectives', description: 'Convention interprofessionnelle et branches' },
-  { label: 'Normes internationales', to: '/normes-internationales', description: 'Conventions OIT ratifiées et traités' },
-  { label: 'Thématiques', to: '/thematiques', description: 'Encyclopédie juridique par sujet' },
+interface MegaMenuItem {
+  label: string;
+  to: string;
+  description: string;
+  image: string;
+  meta: string;
+}
+
+const CORPUS_DROPDOWN_ITEMS: MegaMenuItem[] = [
+  {
+    label: 'Codes',
+    to: '/codes',
+    description: 'Code du travail & Code de prévoyance sociale',
+    image: EDITORIAL_MEDIA.codeTravail,
+    meta: '562 articles en libre accès',
+  },
+  {
+    label: 'Lois et règlements',
+    to: '/lois-reglements',
+    description: 'Lois, ordonnances, décrets et arrêtés consolidés',
+    image: EDITORIAL_MEDIA.loisReglements,
+    meta: 'Textes législatifs & décrets',
+  },
+  {
+    label: 'Jurisprudence',
+    to: '/jurisprudence',
+    description: 'Décisions et orientations des juridictions sociales',
+    image: EDITORIAL_MEDIA.jurisprudence,
+    meta: 'Arrêts & décisions commentées',
+  },
+  {
+    label: 'Conventions collectives',
+    to: '/conventions-collectives',
+    description: 'Convention interprofessionnelle (1977) et branches',
+    image: EDITORIAL_MEDIA.conventions,
+    meta: 'CCI 1977 & accords de branche',
+  },
+  {
+    label: 'Normes internationales',
+    to: '/normes-internationales',
+    description: 'Conventions OIT ratifiées et instruments régionaux',
+    image: EDITORIAL_MEDIA.normesInternationales,
+    meta: 'Conventions OIT applicables',
+  },
+  {
+    label: 'Thématiques',
+    to: '/thematiques',
+    description: 'Encyclopédie juridique structurée par grand sujet',
+    image: EDITORIAL_MEDIA.prevoyanceSociale,
+    meta: 'Dossiers pratiques sourcés',
+  },
 ];
 
-const RESSOURCES_DROPDOWN_ITEMS = [
-  { label: 'Revues', to: '/revues', description: 'Revues trimestrielles et magazines PDF du droit social' },
-  { label: 'Modèles', to: '/modeles', description: 'Modèles de contrats, lettres RH, certificats et actes types' },
-  { label: 'Fiches Pratiques', to: '/fiches-pratiques', description: 'Fiches juridiques, guides opérationnels et procédures sociales' },
-  { label: 'Analyses & Doctrine', to: '/analyses', description: 'Commentaires approfondis et éclairages juridiques' },
+const RESSOURCES_DROPDOWN_ITEMS: MegaMenuItem[] = [
+  {
+    label: 'Revues',
+    to: '/revues',
+    description: 'Revues trimestrielles et magazines PDF du droit social',
+    image: EDITORIAL_MEDIA.loisReglements,
+    meta: 'Éditions numériques PDF',
+  },
+  {
+    label: 'Modèles',
+    to: '/modeles',
+    description: 'Modèles de contrats, lettres RH, certificats et actes types',
+    image: EDITORIAL_MEDIA.codeTravail,
+    meta: 'Actes types prêts à l’emploi',
+  },
+  {
+    label: 'Fiches Pratiques',
+    to: '/fiches-pratiques',
+    description: 'Fiches juridiques, guides opérationnels et procédures sociales',
+    image: EDITORIAL_MEDIA.prevoyanceSociale,
+    meta: '98 fiches & guides RH',
+  },
+  {
+    label: 'Analyses & Doctrine',
+    to: '/analyses',
+    description: 'Commentaires approfondis et éclairages juridiques',
+    image: EDITORIAL_MEDIA.jurisprudence,
+    meta: 'Doctrine & décryptages',
+  },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -40,6 +108,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [corpusMenuOpen, setCorpusMenuOpen] = useState(false);
   const [resourcesMenuOpen, setResourcesMenuOpen] = useState(false);
+  const [hoveredCorpusItem, setHoveredCorpusItem] = useState<MegaMenuItem>(CORPUS_DROPDOWN_ITEMS[0]);
+  const [hoveredResourceItem, setHoveredResourceItem] = useState<MegaMenuItem>(RESSOURCES_DROPDOWN_ITEMS[0]);
   const [mobileCorpusOpen, setMobileCorpusOpen] = useState(false);
   const [mobileResourcesOpen, setMobileResourcesOpen] = useState(false);
   const [notifMenuOpen, setNotifMenuOpen] = useState(false);
@@ -411,29 +481,110 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   id="corpus-juridique-menu"
                   role="menu"
                   aria-label="Corpus juridique"
-                  className="drawer-slide-enter absolute left-0 top-full pt-2 z-50 w-[520px]"
+                  className="drawer-slide-enter absolute left-0 top-full pt-2.5 z-50 w-[760px] max-w-[calc(100vw-2rem)]"
                 >
-                  <div className="g-menu p-2 grid grid-cols-2 gap-1">
-                    {CORPUS_DROPDOWN_ITEMS.map((item) => (
-                      <NavLink
-                        key={item.to}
-                        to={item.to}
-                        role="menuitem"
-                        onClick={() => setCorpusMenuOpen(false)}
-                        className={({ isActive }) =>
-                          `g-row block px-3.5 py-2.5 hover:no-underline ${
-                            isActive
-                              ? 'bg-primary-subtle text-brand-blue'
-                              : 'text-foreground hover:text-brand-blue'
-                          }`
-                        }
-                      >
-                        <span className="block text-sm font-semibold leading-snug">{item.label}</span>
-                        <span className="block text-xs text-muted-foreground mt-0.5 leading-snug">
-                          {item.description}
-                        </span>
-                      </NavLink>
-                    ))}
+                  <div className="bg-surface border border-border rounded-2xl shadow-[0_12px_32px_rgba(13,22,39,0.08)] overflow-hidden">
+                    <div className="flex">
+                      {/* Left Editorial Preview Panel */}
+                      <div className="w-[236px] shrink-0 bg-surface-secondary/70 border-r border-border-subtle p-4 flex flex-col justify-between">
+                        <div>
+                          <div className="aspect-[4/3] w-full rounded-xl overflow-hidden bg-surface-hover">
+                            <img
+                              key={hoveredCorpusItem.to}
+                              src={hoveredCorpusItem.image}
+                              alt={hoveredCorpusItem.label}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover panel-fade-enter"
+                            />
+                          </div>
+                          <p className="text-[11px] font-medium text-brand-blue mt-3">
+                            {hoveredCorpusItem.meta}
+                          </p>
+                          <p className="font-serif text-base font-semibold text-foreground mt-0.5 leading-snug">
+                            {hoveredCorpusItem.label}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                            {hoveredCorpusItem.description}
+                          </p>
+                        </div>
+
+                        <Link
+                          to={hoveredCorpusItem.to}
+                          onClick={() => setCorpusMenuOpen(false)}
+                          className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-brand-blue hover:underline"
+                        >
+                          <span>Explorer cette rubrique</span>
+                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </Link>
+                      </div>
+
+                      {/* Right Sub-menu Grid with Left Thumbnails */}
+                      <div className="flex-1 p-3.5 flex flex-col justify-between">
+                        <div>
+                          <div className="px-2 pb-2.5 mb-2 border-b border-border-subtle flex items-center justify-between">
+                            <span className="text-xs font-medium text-muted-foreground">
+                              Corpus juridique consolidé
+                            </span>
+                            <span className="text-[11px] text-muted-foreground">Côte d’Ivoire</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {CORPUS_DROPDOWN_ITEMS.map((item) => (
+                              <NavLink
+                                key={item.to}
+                                to={item.to}
+                                role="menuitem"
+                                onMouseEnter={() => setHoveredCorpusItem(item)}
+                                onFocus={() => setHoveredCorpusItem(item)}
+                                onClick={() => setCorpusMenuOpen(false)}
+                                className={({ isActive }) =>
+                                  `group flex items-center gap-3 p-2 rounded-xl hover:no-underline transition-colors ${
+                                    isActive
+                                      ? 'bg-primary-subtle/80 text-brand-blue'
+                                      : 'text-foreground hover:bg-surface-secondary'
+                                  }`
+                                }
+                              >
+                                <div className="w-14 h-11 rounded-lg overflow-hidden shrink-0 bg-surface-secondary border border-border-subtle">
+                                  <img
+                                    src={item.image}
+                                    alt=""
+                                    aria-hidden="true"
+                                    referrerPolicy="no-referrer"
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                  />
+                                </div>
+                                <div className="min-w-0">
+                                  <span className="block text-sm font-semibold leading-snug text-foreground group-hover:text-brand-blue truncate">
+                                    {item.label}
+                                  </span>
+                                  <span className="block text-xs text-muted-foreground mt-0.5 leading-snug line-clamp-2">
+                                    {item.description}
+                                  </span>
+                                </div>
+                              </NavLink>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="mt-3 pt-2.5 border-t border-border-subtle px-2 flex items-center justify-between text-xs">
+                          <Link
+                            to="/glossaire"
+                            onClick={() => setCorpusMenuOpen(false)}
+                            className="text-muted-foreground hover:text-brand-blue hover:underline font-medium"
+                          >
+                            Glossaire juridique (A–Z)
+                          </Link>
+                          <Link
+                            to="/recherche-avancee"
+                            onClick={() => setCorpusMenuOpen(false)}
+                            className="inline-flex items-center gap-1 text-brand-blue font-medium hover:underline"
+                          >
+                            <span>Recherche avancée</span>
+                            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
@@ -486,29 +637,114 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   id="ressources-super-menu"
                   role="menu"
                   aria-label="Ressources"
-                  className="drawer-slide-enter absolute left-0 top-full pt-2 z-50 w-[520px]"
+                  className="drawer-slide-enter absolute left-0 top-full pt-2.5 z-50 w-[700px] max-w-[calc(100vw-2rem)]"
                 >
-                  <div className="g-menu p-2 grid grid-cols-2 gap-1">
-                    {RESSOURCES_DROPDOWN_ITEMS.map((item) => (
-                      <NavLink
-                        key={item.to}
-                        to={item.to}
-                        role="menuitem"
-                        onClick={() => setResourcesMenuOpen(false)}
-                        className={({ isActive }) =>
-                          `g-row block px-3.5 py-2.5 hover:no-underline ${
-                            isActive
-                              ? 'bg-primary-subtle text-brand-blue'
-                              : 'text-foreground hover:text-brand-blue'
-                          }`
-                        }
-                      >
-                        <span className="block text-sm font-semibold leading-snug">{item.label}</span>
-                        <span className="block text-xs text-muted-foreground mt-0.5 leading-snug">
-                          {item.description}
-                        </span>
-                      </NavLink>
-                    ))}
+                  <div className="bg-surface border border-border rounded-2xl shadow-[0_12px_32px_rgba(13,22,39,0.08)] overflow-hidden">
+                    <div className="flex">
+                      {/* Left Editorial Preview Panel */}
+                      <div className="w-[228px] shrink-0 bg-surface-secondary/70 border-r border-border-subtle p-4 flex flex-col justify-between">
+                        <div>
+                          <div className="aspect-[4/3] w-full rounded-xl overflow-hidden bg-surface-hover">
+                            <img
+                              key={hoveredResourceItem.to}
+                              src={hoveredResourceItem.image}
+                              alt={hoveredResourceItem.label}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover panel-fade-enter"
+                            />
+                          </div>
+                          <p className="text-[11px] font-medium text-brand-blue mt-3">
+                            {hoveredResourceItem.meta}
+                          </p>
+                          <p className="font-serif text-base font-semibold text-foreground mt-0.5 leading-snug">
+                            {hoveredResourceItem.label}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                            {hoveredResourceItem.description}
+                          </p>
+                        </div>
+
+                        <Link
+                          to={hoveredResourceItem.to}
+                          onClick={() => setResourcesMenuOpen(false)}
+                          className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-brand-blue hover:underline"
+                        >
+                          <span>Ouvrir {hoveredResourceItem.label}</span>
+                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </Link>
+                      </div>
+
+                      {/* Right Sub-menu Items with Left Thumbnails */}
+                      <div className="flex-1 p-3.5 flex flex-col justify-between">
+                        <div>
+                          <div className="px-2 pb-2.5 mb-2 border-b border-border-subtle flex items-center justify-between">
+                            <span className="text-xs font-medium text-muted-foreground">
+                              Outils, publications &amp; documentation pratique
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 gap-1.5">
+                            {RESSOURCES_DROPDOWN_ITEMS.map((item) => (
+                              <NavLink
+                                key={item.to}
+                                to={item.to}
+                                role="menuitem"
+                                onMouseEnter={() => setHoveredResourceItem(item)}
+                                onFocus={() => setHoveredResourceItem(item)}
+                                onClick={() => setResourcesMenuOpen(false)}
+                                className={({ isActive }) =>
+                                  `group flex items-center gap-3.5 p-2 rounded-xl hover:no-underline transition-colors ${
+                                    isActive
+                                      ? 'bg-primary-subtle/80 text-brand-blue'
+                                      : 'text-foreground hover:bg-surface-secondary'
+                                  }`
+                                }
+                              >
+                                <div className="w-16 h-12 rounded-lg overflow-hidden shrink-0 bg-surface-secondary border border-border-subtle">
+                                  <img
+                                    src={item.image}
+                                    alt=""
+                                    aria-hidden="true"
+                                    referrerPolicy="no-referrer"
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                  />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-sm font-semibold leading-snug text-foreground group-hover:text-brand-blue truncate">
+                                      {item.label}
+                                    </span>
+                                    <span className="text-[11px] text-muted-foreground shrink-0">
+                                      {item.meta}
+                                    </span>
+                                  </div>
+                                  <span className="block text-xs text-muted-foreground mt-0.5 leading-snug line-clamp-1">
+                                    {item.description}
+                                  </span>
+                                </div>
+                              </NavLink>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="mt-3 pt-2.5 border-t border-border-subtle px-2 flex items-center justify-between text-xs">
+                          <Link
+                            to="/ressources"
+                            onClick={() => setResourcesMenuOpen(false)}
+                            className="text-muted-foreground hover:text-brand-blue hover:underline font-medium"
+                          >
+                            Vue d’ensemble des ressources
+                          </Link>
+                          <Link
+                            to="/abonnements"
+                            onClick={() => setResourcesMenuOpen(false)}
+                            className="inline-flex items-center gap-1 text-brand-blue font-medium hover:underline"
+                          >
+                            <span>Offre Socialeg Pro</span>
+                            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
@@ -616,14 +852,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         to={item.to}
                         onClick={() => setMobileMenuOpen(false)}
                         className={({ isActive }) =>
-                          `px-3 py-1.5 text-sm rounded-md hover:no-underline ${
+                          `flex items-center gap-2.5 px-2.5 py-1.5 text-sm rounded-lg hover:no-underline ${
                             isActive
                               ? 'bg-primary-subtle text-primary font-semibold'
                               : 'text-foreground hover:bg-surface-secondary hover:text-primary'
                           }`
                         }
                       >
-                        {item.label}
+                        <img
+                          src={item.image}
+                          alt=""
+                          aria-hidden="true"
+                          referrerPolicy="no-referrer"
+                          className="w-9 h-7 rounded-md object-cover shrink-0 border border-border-subtle"
+                        />
+                        <span className="truncate">{item.label}</span>
                       </NavLink>
                     ))}
                   </div>
@@ -656,14 +899,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         to={item.to}
                         onClick={() => setMobileMenuOpen(false)}
                         className={({ isActive }) =>
-                          `px-3 py-1.5 text-sm rounded-md hover:no-underline ${
+                          `flex items-center gap-2.5 px-2.5 py-1.5 text-sm rounded-lg hover:no-underline ${
                             isActive
                               ? 'bg-primary-subtle text-primary font-semibold'
                               : 'text-foreground hover:bg-surface-secondary hover:text-primary'
                           }`
                         }
                       >
-                        {item.label}
+                        <img
+                          src={item.image}
+                          alt=""
+                          aria-hidden="true"
+                          referrerPolicy="no-referrer"
+                          className="w-9 h-7 rounded-md object-cover shrink-0 border border-border-subtle"
+                        />
+                        <span className="truncate">{item.label}</span>
                       </NavLink>
                     ))}
                   </div>
